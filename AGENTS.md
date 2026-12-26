@@ -3,7 +3,7 @@
 <!-- agentflow:start -->
 ## AgentFlow
 
-AgentFlow version: 3.0.0
+AgentFlow version: 3.0.1
 
 Read by Codex CLI, Antigravity, Antigravity CLI, and other AGENTS.md-aware tools. Claude Code reads it through `CLAUDE.md`. This block belongs to AgentFlow: an install or update replaces only the text between the markers.
 

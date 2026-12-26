@@ -2,11 +2,22 @@
 # launcher process state and logs; verify records (acceptance evidence) are committed
 docs/tasks/.runtime/*
 !docs/tasks/.runtime/*.verify.json
+# a ledger text that could not be swapped in because the file was in use
+docs/tasks/*.tmp
 # dashboard: built pages and local versions of its sources
 .agentflow/dashboard/out/
 .agentflow/dashboard/versions/
 __pycache__/
 # agentflow:end
 
-# template repository only, never copied into projects: requests from other projects' agents (local inbox)
+# template repository only, never copied into projects:
+# local inbox and working material (requests of other projects' agents, exported conversations, the FPF text)
 requests/
+worklog_for_anaysis/
+FPF-Spec/
+# the owner's data, if the collector is started here instead of in its own folder
+stats/store/
+stats/live/
+stats/dashboard.html
+stats/version.js
+.obsidian/

@@ -237,9 +237,8 @@ details.hint2 summary{cursor:pointer;color:var(--mut);font-size:12px}
 /*FILTERBAR_JS*/
 const DATA = __DATA__;
 const H = 3600e3, BREAK = 1.2, LABEL_W = 310, ROW = 22, AXIS = 44;
-const ST = {"Отменена":"--s-canc","Отклонена":"--s-rej","Заблокирована":"--s-block","В очереди":"--s-ready","В работе":"--s-work","На приёмке":"--s-review","Принята":"--s-done"};
-const ORIGINS = ["Владелец","Оркестратор","Тестер","Деплоер"];
-const ST_ORDER = Object.keys(ST), FINAL = new Set(["Принята","Отклонена","Отменена"]);
+const {ST, ORIGINS, ST_ORDER} = C; // общие словари из common.js: C.prep дополняет их значениями из данных
+const FINAL = new Set(["Принята","Отклонена","Отменена"]);
 const col = s => `var(${ST[s]||"--s-ready"})`;
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -259,16 +258,16 @@ C.prep(DATA); // служебные поля для общих фильтров 
 const edges = DATA.edges.map(e=>({...e,a:e.t0?Date.parse(e.t0):null,b:e.t1?Date.parse(e.t1):null})).filter(e=>byId[e.from]&&byId[e.to]);
 const pings = DATA.pings.map(Date.parse).sort((x,y)=>x-y);
 const commits = DATA.commits.map(([t,s])=>[Date.parse(t),s]);
-const NOW = Math.max(Date.parse(DATA.now), pings[pings.length-1]);
-const TC = Math.min(...tasks.map(t=>t.c));
-const T0 = Math.min(pings[0], ...tasks.map(t=>t.c));
+const NOW = Math.max(Date.parse(DATA.now), ...(pings.length?[pings[pings.length-1]]:[])); // нет коммитов или задач - без NaN и Infinity
+const TC = tasks.length ? Math.min(...tasks.map(t=>t.c)) : NOW;
+const T0 = Math.min(NOW, ...pings.slice(0,1), ...tasks.map(t=>t.c));
 const statusAt = (t,ms)=>{ let s=null; for(const [a,st] of t.tl){ if(a<=ms) s=st; else break; } return s || t.tl[0][1]; };
 
 // ---------- состояние ----------
 const S = {fOwner:false, fBlocked:false, qBody:false, bg:true, dim:true, bgOp:.4, dead:true, pred:true, size:new Set(), role:new Set(), mode:"cal", gap:60, zoom:1, unit:"auto", group:"stage", view:"gantt", origin:new Set(), all:true, ended:true, succ:true, check:false, q:"", st:new Set(), stage:new Set(), tool:new Set(), sel:null, asof:NOW};
 let spans=[], total=0;
 function recompute(){
-  spans=[]; let a=pings[0], b=a;
+  spans=[]; let a=pings.length?pings[0]:NOW, b=a;
   for(const p of pings.slice(1)){ if(p-b<=S.gap*60000) b=p; else { spans.push({a,b}); a=p; b=p; } }
   spans.push({a,b}); let c=0;
   spans.forEach((s,i)=>{ s.cum=c; s.len=(s.b-s.a)/H; s.base=c+i*BREAK; c+=s.len; });
@@ -420,7 +419,7 @@ function edgeInfo(e,asof){
   let k="dep";
   if(e.kind==="succ") k="succ"; else if(e.kind==="check") k="check"; else if(state==="ended") k="ended"; else if(srcDead){ if(!S.dead) return null; k="dead"; }
   if(k==="dep"&&!S.all) return null;
-  const st=EDGE_STYLE[k];
+  const st=EDGE_STYLE[k]||EDGE_STYLE.dep;
   return {src,dst,state,kind:k,stroke:st.stroke,dash:st.dash,w:st.w,op:st.op};
 }
 function draw(){

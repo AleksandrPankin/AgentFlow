@@ -107,7 +107,7 @@ Each field: a fact; or an inference, listed in the report to confirm; or unknown
 
 ### 4.5 Project rules
 
-From the reconnaissance and the human's lines, in `AGENTS.md` outside the block or in `docs/engineering-rules.md`, wherever the project keeps its rules: the `<worktrees>` folder; `## Preflight` (deny production hosts, require the local flags of test commands); `## Deploy` when the project is deployed (platform project folder, contract, request file, deploy script). A test config that reaches staging or production by default: tell the human, do not fix it here.
+From the reconnaissance and the human's lines, in `AGENTS.md` outside the block or in `docs/engineering-rules.md`, wherever the project keeps its rules: the `<worktrees>` folder; `Full test command: <command>`, the project's whole suite, which `-Accept` runs after every merge (none: `none - <reason>`, and an owner task if tests are expected); `## Preflight` (deny production hosts, require the local flags of test commands; patterns as bullets, explanations as plain text); `## Tool routing` when the human limits the models (bullets `- forbid:`, `- max:`, `- default:`, `- allow:`, see [tool routing](roles/tool-routing.md)); `## Deploy` when the project is deployed (platform project folder, contract, request file, deploy script). A test config that reaches staging or production by default: tell the human, do not fix it here.
 
 ## 5. Check
 
@@ -116,8 +116,9 @@ Read only.
 1. Placeholders in what you wrote: `[вписать]`, `YYYY-MM-DD`, `T-NNN-slug`, `<...>` in `docs/state/`, `docs/plan.md`, filled product files. Each hit: a fact or an owner task.
 2. No AgentFlow file left at a 2.x path (table in 4.3).
 3. No old path in text the agents read: `grep -rn "docs/ai-handoff-protocol\|state/tasks.md\|tools/run-task\|python tools/" AGENTS.md CLAUDE.md docs/engineering-rules.md` and open Task Files.
-4. Tools: `python .agentflow/tools/ledger.py show`; with a Product definition `python .agentflow/tools/gate.py spec`; `.agentflow\tools\run-task.ps1 -Status`.
-5. `git status --short`, `git diff -M --stat` (moves show as renames), and the full diff of `AGENTS.md`, `CLAUDE.md`, `.gitignore`, and of every moved file that changed beyond the move. Every changed line outside AgentFlow's parts is a move or a listed format fix.
+4. On an update: `python .agentflow/tools/gate.py preflight T-NNN` for each task that is not closed. It names the header fields the new version needs (from 3.0.1: `Kind:` for developer tasks, `Rollback:` for deployer tasks); add them.
+5. Tools: `python .agentflow/tools/ledger.py show`; with a Product definition `python .agentflow/tools/gate.py spec`; `.agentflow\tools\run-task.ps1 -Status`.
+6. `git status --short`, `git diff -M --stat` (moves show as renames), and the full diff of `AGENTS.md`, `CLAUDE.md`, `.gitignore`, and of every moved file that changed beyond the move. Every changed line outside AgentFlow's parts is a move or a listed format fix.
 
 ## 6. Report and commit
 
@@ -136,7 +137,7 @@ Up to 4 questions that decide content: ask with the tool's question dialog and w
 ## Never
 
 - Rewrite, shorten, or "improve" project text; delete project files other than the 2.x AgentFlow files in 4.3.
-- Copy the template's own `docs/`, `README.md`, `dev/`, `LICENSE`.
+- Copy the template's own `docs/`, `README.md`, `dev/`, `stats/`, `LICENSE` (`stats/` is installed once per computer, by its own README).
 - Edit the template.
 - Invent screenshots, runbook steps, dates, or decisions.
 - Commit without the human's "ok".

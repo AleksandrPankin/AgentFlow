@@ -18,8 +18,14 @@ const C=(function(){
     tasks.forEach(t=>{ if(t.c===undefined){ t.c=Date.parse(t.createdAt); t.e=t.endAt?Date.parse(t.endAt):null; t.tl=t.timeline.map(([a,s])=>[Date.parse(a),s]); t.wk=(t.work||[]).map(Date.parse); t.bl=(t.body||"").toLowerCase(); } });
     const edges=DATA.edges.map(e=>({...e,a:e.t0?Date.parse(e.t0):null,b:e.t1?Date.parse(e.t1):null})).filter(e=>byId[e.from]&&byId[e.to]);
     const pings=DATA.pings.map(Date.parse).sort((x,y)=>x-y);
-    const NOW=Math.max(Date.parse(DATA.now),pings[pings.length-1]);
-    const TC=Math.min(...tasks.map(t=>t.c));
+    const NOW=Math.max(Date.parse(DATA.now),...(pings.length?[pings[pings.length-1]]:[]));
+    const TC=tasks.length?Math.min(...tasks.map(t=>t.c)):NOW;
+    // значения, которых нет в словарях (новый статус, роль-постановщик, класс объёма), добавляем в общие списки: они не пропадают с экрана и из фильтров
+    tasks.forEach(t=>{
+      [t.status,...(t.timeline||[]).map(x=>x[1])].forEach(s=>{ if(s&&!(s in ST)){ ST[s]="--s-ready"; ST_ORDER.push(s); } });
+      if(t.origin&&!ORIGINS.includes(t.origin)) ORIGINS.push(t.origin);
+      if(t.sizeCls&&!SIZES.includes(t.sizeCls)) SIZES.push(t.sizeCls);
+    });
     // служебные поля для фильтров
     const chainN={}; tasks.forEach(t=>chainN[t.chain]=(chainN[t.chain]||0)+1);
     tasks.forEach(t=>{
@@ -37,7 +43,7 @@ const C=(function(){
   }
   // активное время по следам коммитов (пауза дольше gapMin не считается)
   function activeModel(pings,gapMin){
-    const spans=[]; let a=pings[0], b=a;
+    const spans=[]; let a=pings.length?pings[0]:Date.now(), b=a;
     for(const p of pings.slice(1)){ if(p-b<=gapMin*60000) b=p; else { spans.push({a,b}); a=p; b=p; } }
     spans.push({a,b}); let c=0; spans.forEach(s=>{ s.cum=c; c+=(s.b-s.a)/H; }); const total=c;
     return t=>{ for(const s of spans){ if(t<=s.a) return s.cum; if(t<=s.b) return s.cum+(t-s.a)/H; } const l=spans[spans.length-1]; return total+Math.min((t-l.b)/H,gapMin/60); };

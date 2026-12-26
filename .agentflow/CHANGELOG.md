@@ -2,9 +2,29 @@
 
 What changed in each AgentFlow version. Why it changed: the template's `docs/state/decisions.md` (before 3.0.0: `state/decisions.md`). The version of an installed project: `AgentFlow version:` in its `AGENTS.md`. Entries before 3.0.0 name the 2.x paths of their time.
 
-## Unreleased
+## 3.0.1 - 2026-12-27
 
-- Dashboard: the view "Конвейер по статусам" is renamed "Канбан по статусам" (it is a read-only Kanban board: columns are ledger statuses, no dragging). Interface and docs only; no data contract or script change.
+Fixes from the field: four projects on 3.0.0. Most lost time came from usage limits, formal returns, Task File mistakes found too late, and workers started with the human's whole setup.
+
+- Workers start lean and with a brief. No MCP server, plugin, skill, hook, or web access of the human unless `Needs:` names it (`browser | web | mcp:<server> | skill:<name>`). The rules a role needs come as one Worker brief (`gate.py brief`), the same for every task of a role, before anything task-specific, so the prompt cache matches; Claude workers use the 5-minute cache. First call with the brief: Claude 49k -> 17k (Haiku) to 23k (Sonnet) tokens, Codex 23k -> 10-12k. Switch off: `AGENTFLOW_LEAN=0`. Antigravity CLI has no such switches and starts as before.
+- Claude workers show their work: `--output-format stream-json`, one readable line per action in the window, every event in the log. Windows are titled `T-NNN <tool> <role>` and open minimized (`AGENTFLOW_WINDOW`).
+- Usage limits are read from the tool's own output, never from a worker's text (`gate.py limit`, patterns in `models.json`), with the reset time. Limits of Claude that were missed before are found, and false alarms are gone. `-Wait` also reports `limit`, `stuck`, and `quiet` for a worker that is still running.
+- Cleanup keeps the work: `-Cleanup` removes worktree and branch, saves uncommitted changes as a draft and unmerged commits under `archive/<branch>`; `Resume: start fresh` saves the draft first; files a Tester left in its checkout are kept. File names in any language and the human's own git diff settings do not matter; a file that cannot be saved stops the removal. Git-ignored files are not kept: `-Cleanup` names them.
+- `-Accept`: verify, merge, ledger `done`, full suite (`Full test command:` in Project rules), cleanup; one at a time. A merge conflict changes nothing and leaves the task open; a merge finished by hand is accepted on the repeat. A red suite stops further merges until its fix (`-Accept -Fix`); `gate.py stage` runs it too.
+- Formal findings do not return a task. A Tester writes `Findings:`; only `blocking` with a reason (`criterion | secret | regression | data-loss`), `Impact:`, and evidence does. Follow-ups are listed for the Orchestrator. A `fail` criterion returns the task with or without a finding; a `partial` or `unverified` one unless a follow-up names its ID. `Check mode: strict` (owner's order) makes every finding blocking. Waiver: `ledger.py waive`, only `Risk: low`, never a secret or data loss. After two returns in a chain: `Changed approach:`.
+- The form of the Result and blank lines above `## Result` never cost an attempt.
+- Causes: `ledger.py set ... --status rejected --cause`, `run-task.ps1 ... -Cause` for a new attempt; `Kind:` in the Task File. The attempt records the tool's session id, tier, kind, and cause for the statistics.
+- Owner's model limits in Project rules `## Tool routing` (`forbid`, `max`, `default`, `allow`), enforced by preflight; `strong` for a developer needs `Risk: critical` or a failure with cause `model`. Tool routing starts at `small`; the Tester of a `risky` task is `standard` with high effort. Tiers: Haiku 5.5, Sonnet 5.6, Opus 5.6; Luna, Sol 6.2, Astra 6.3.
+- Preflight: exactly one `## Result` heading, the last; one pattern per bullet; files of the commit a task starts from inside `Allowed files`; `## Checks` tried once on the main branch (a wrong path or option is refused, `(no dry-run)` and `expect-fail:` marks); never a lower `Risk` for a replacement; a cap of workers per tool (`maxParallel`). `ledger.py new T-NNN slug` makes the Task File from the template. Prose under `## Preflight` is no longer an error.
+- Deploys: `On failure: rollback | fix-forward`, `Rollback:`.
+- Standing production approval: the human may give the Deployer session one yes for a day. Only Task File deploys of accepted commits to the named services; never a server change, production data, a first deploy, another project; a rollback ends it. Recorded `source=human-standing ... given=<time> scope="<words>"`, checked by verify.
+- Workers never ask and never wait: role files reworded, git prompts and background `gc` off in their environment.
+- Verify refuses an empty change and a file moved out of a folder that is not allowed. Several `ledger.py` calls at once lose no row. A `## Checks` command that the project forbids does not run in the dry run either.
+- Dashboard: works on Windows with a non-UTF-8 console, on unknown statuses and outcomes, and on an empty project. The view "Конвейер по статусам" is renamed "Канбан по статусам".
+- Statistics of all projects on a computer: `stats/` of the template (collector, dashboard, price list), installed once into a folder of the owner. It reads the session files the tools write anyway; agents spend no tokens on it. With `AGENTFLOW_STATS=<folder>` the launcher starts it after every attempt.
+- Template checks: `dev/test_gate_rules.py`, `dev/test_launcher.py`, `dev/test_stats.py`.
+
+Update from 3.0.0: replace `.agentflow/` with no attempt running; attempts recorded by 3.0.0 still verify. Open developer Task Files need `Kind:`, deployer ones `Rollback:` (preflight names what is missing). Add `Full test command:` and the owner's model limits to Project rules. A local lean-launch patch and `AGENTFLOW_CLAUDE_ARGS` are no longer needed.
 
 ## 3.0.0 - 2026-10-09
 

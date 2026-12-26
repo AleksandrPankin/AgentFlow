@@ -44,10 +44,10 @@ The pages compare against these exact strings; change both sides together. The s
 
 | Field | Source | Values shown |
 |---|---|---|
-| `status` | ledger `Status` | `ready` В очереди, `in progress` В работе, `review` На приёмке, `done` Принята, `rejected` Отклонена, `blocked` Заблокирована, `cancelled` Отменена (1.x words are mapped) |
+| `status` | ledger `Status` | `ready` В очереди, `in progress` В работе, `review` На приёмке, `done` Принята, `rejected` Отклонена, `blocked` Заблокирована, `cancelled` Отменена (1.x words are mapped); an unknown word is shown as is, an empty one as «Не задано» |
 | `role` | ledger `Role` | Разработчик, Тестер, Деплоер |
 | `tool` | ledger `Tool` | agent that did the work: Claude Code, Codex, Antigravity, or the raw value / «Не указан» |
-| `result` | Result `Outcome` (1.x: `Status`) | Завершено исполнителем, Частично завершено, Исполнитель заблокирован, Провал исполнителя, Откат выкладки, «Нет отчёта». This is the worker's report, not acceptance |
+| `result` | Result `Outcome` (1.x: `Status`) | Завершено исполнителем, Частично завершено, Исполнитель заблокирован, Провал исполнителя, Откат выкладки, the raw text of an unknown value, «Нет отчёта». This is the worker's report, not acceptance |
 | `check` | `Independent check` and tester `Verdict` | Тестер: pass / частично / fail, Тестер назначен, Нужен тестер, нет отчёта, Без независимой проверки, Не задано (старая задача), `—` for non-developer tasks |
 | `origin` | estimated from text | Владелец, Оркестратор, Тестер, Деплоер (labeled as an estimate) |
 | `sizeCls` | commits `[T-NNN] ...` | док., S, M, L, XL, `—` |

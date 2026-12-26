@@ -1,28 +1,42 @@
 {
-  "about": "Task File Model: tier or explicit id -> model id per tool; Effort: -> the tool's reasoning effort. Read by .agentflow/tools/gate.py. Override a tier per machine: AGENTFLOW_MODEL_<TOOL>_<TIER>=<id>. Guidance: .agentflow/roles/tool-routing.md, Choosing the model.",
-  "verifiedAt": "2026-10-06",
+  "about": "Limits, thresholds, and Task File Model: tier or explicit id -> model id per tool; Effort: -> the tool's reasoning effort. Read by .agentflow/tools/gate.py. Override a tier per machine: AGENTFLOW_MODEL_<TOOL>_<TIER>=<id>. Guidance: .agentflow/roles/tool-routing.md, Choosing the model.",
+  "verifiedAt": "2026-12-27",
   "sources": {
-    "claude": "claude --help (2.1.291: --model alias or full name, --effort low|medium|high|xhigh|max); Anthropic model table 2026-09-25",
-    "codex": "codex exec --help (0.130.0: -m, -c model_reasoning_effort=...); ~/.codex/models_cache.json fetched from OpenAI",
-    "agy": "agy --help and agy models (1.3.0: --model, --effort)"
+    "claude": "one call per id with claude 2.1.319 (it runs the 5.6 ids and prints unrecognized_model); --effort low|medium|high|xhigh|max",
+    "codex": "~/.codex/models_cache.json of 2026-12-26 (client 0.180.0); codex exec --help (-m, -c model_reasoning_effort=...)",
+    "agy": "agy --help and agy models (1.3.0, 2026-10-06; not re-checked, signed out on 2026-12-27)"
   },
   "tiers": ["small", "standard", "strong"],
+  "maxParallel": { "claude": 3, "codex": 3, "agy": 2 },
+  "maxParallelBasis": "practice: seven parallel Sonnet workers used up a 5-hour window in about 20 minutes (a field project, 2026-10). Per machine: AGENTFLOW_MAX_PARALLEL_<TOOL>",
+  "contextCeiling": 150000,
+  "contextCeilingBasis": "practice: an Orchestrator well above it misread facts after a compaction (a field project, 2026-12)",
+  "quietMin": 20,
+  "quietMinBasis": "longest silence inside a normal Claude worker session: up to 10 minutes (the longest command timeout), rarely 30 (2026-12-27)",
+  "limitPatterns": {
+    "claude": ["^You've hit your .{0,20}limit", "^Claude (AI )?usage limit reached"],
+    "codex": ["^ERROR: .*(usage limit|rate limit|quota)"],
+    "agy": ["RESOURCE_EXHAUSTED", "quota (exceeded|exhausted|reached)", "you.{0,12} (hit|reached) your .{0,30}(limit|quota)"]
+  },
   "tools": {
     "claude": {
-      "tiers": { "small": "claude-haiku-4-5", "standard": "claude-sonnet-5-5", "strong": "claude-opus-5-5" },
-      "models": ["claude-haiku-4-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-1", "haiku", "sonnet", "opus", "fable"],
+      "tiers": { "small": "claude-haiku-5-5", "standard": "claude-sonnet-5-6", "strong": "claude-opus-5-6" },
+      "models": ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-5", "claude-opus-5-5", "haiku", "sonnet", "opus", "fable"],
+      "tierOf": { "claude-fable-5-2": "strong", "claude-sonnet-5-5": "standard", "claude-opus-5-5": "strong", "haiku": "small", "sonnet": "standard", "opus": "strong", "fable": "strong" },
       "efforts": ["low", "medium", "high", "xhigh", "max"],
-      "noEffort": ["claude-haiku-4-5", "haiku"]
+      "noEffort": []
     },
     "codex": {
-      "tiers": { "small": "gpt-6-luna", "standard": "gpt-6.1-sol", "strong": "gpt-6-astra" },
-      "models": ["gpt-6-luna", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-astra", "gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol"],
+      "tiers": { "small": "gpt-6-luna", "standard": "gpt-6.2-sol", "strong": "gpt-6.3-astra" },
+      "models": ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6-sol", "gpt-6-astra"],
+      "tierOf": { "gpt-6.1-sol": "standard", "gpt-6.1-terra": "standard", "gpt-6.2-astra": "strong", "gpt-6-sol": "standard", "gpt-6-astra": "strong" },
       "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"],
       "noEffort": []
     },
     "agy": {
       "tiers": { "small": "gemini-3.8-flash-low", "standard": "gemini-3.8-flash-medium", "strong": "gemini-3.8-flash-high" },
       "models": ["gemini-3.8-flash-low", "gemini-3.8-flash-medium", "gemini-3.8-flash-high", "gemini-3.1-pro-low", "gemini-3.1-pro-high", "claude-sonnet-4-6", "claude-opus-4-6-thinking"],
+      "tierOf": { "gemini-3.1-pro-low": "standard", "gemini-3.1-pro-high": "strong", "claude-sonnet-4-6": "standard", "claude-opus-4-6-thinking": "strong" },
       "efforts": ["low", "medium", "high", "xhigh", "max"],
       "noEffort": []
     }

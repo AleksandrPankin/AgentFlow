@@ -35,6 +35,7 @@ Depends on: none
 Branch: t-001-test
 Worktree: {worktree}
 Risk: {risk}
+Kind: feature
 Independent check: {independent}
 {head}
 

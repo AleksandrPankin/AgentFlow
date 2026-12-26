@@ -9,6 +9,12 @@ import json, re, subprocess, sys
 from datetime import datetime
 from pathlib import Path
 
+for _s in (sys.stdout, sys.stderr):  # вывод всегда UTF-8: при запуске из serve.py (pipe) Windows берёт кодовую страницу консоли (cp1251)
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent  # корень проекта: .agentflow/dashboard/ -> проект
 OUT = HERE / "out"
@@ -37,6 +43,7 @@ def split_row(line):
 
 def tool_family(raw):
     """агент-исполнитель (не роль): Claude Code / Codex / Antigravity"""
+    raw = raw or ""
     s = raw.lower()
     if "→" in s:  # передача: берём того, кто закончил
         s = s.split("→")[-1]
@@ -58,8 +65,7 @@ def section(text, name):
 
 def git_dates():
     """файл -> (первый коммит, последний коммит) по docs/tasks/*.md"""
-    out = subprocess.run(["git", "log", "--format=@%aI", "--name-only", "--", "docs/tasks"],
-                         cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
+    out = git("log", "--format=@%aI", "--name-only", "--", "docs/tasks")
     first, last, cur = {}, {}, None
     for line in out.splitlines():
         if line.startswith("@"):
@@ -77,7 +83,7 @@ def short(s, n):
 
 
 def parse_deps(s):
-    return sorted(set(re.findall(r"T-\d{3}", s)))
+    return sorted(set(re.findall(r"T-\d{3,}", s)))
 
 
 def norm_status(raw):
@@ -86,7 +92,12 @@ def norm_status(raw):
 
 
 def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
+    """вывод git как текст; недекодируемые байты заменяются, нет вывода или нет git - пустая строка (никогда не None)"""
+    try:
+        r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    return r.stdout or ""
 
 
 def ledger_rows(text):
@@ -100,7 +111,8 @@ def ledger_rows(text):
         if not l.startswith("| T-"):
             break
         r = dict(zip(cols, split_row(l)))
-        out[r["ID"]] = r
+        if r.get("ID"):
+            out[r["ID"]] = r
     return out
 
 
@@ -118,7 +130,7 @@ def history():
             if prev_status.get(tid) != st:
                 timeline.setdefault(tid, []).append([ts, st])
                 prev_status[tid] = st
-            deps = set(re.findall(r"T-\d{3}", r.get("Depends on", ""))) - {tid}
+            deps = set(re.findall(r"T-\d{3,}", r.get("Depends on", ""))) - {tid}
             old = prev_deps.get(tid, set())
             for d in deps - old:
                 open_edges[(d, tid)] = ts
@@ -135,10 +147,10 @@ def successor_edges(tasks):
     pairs = set()
     for t in tasks.values():
         if t["status"] in ("Отклонена", "Отменена"):
-            for m in re.findall(r"(?:->|→)\s*(T-\d{3})", t["notes"]):
+            for m in re.findall(r"(?:->|→)\s*(T-\d{3,})", t["notes"]):
                 if m in tasks and m != t["id"]:
                     pairs.add((t["id"], m))
-        for m in re.findall(r"(?:преемник|successor of|replaces|rework of|повтор|перевыдан\w*)\s*(?:of\s*)?`?(T-\d{3})", t["title"] + " " + t["notes"], re.I):
+        for m in re.findall(r"(?:преемник|successor of|replaces|rework of|повтор|перевыдан\w*)\s*(?:of\s*)?`?(T-\d{3,})", t["title"] + " " + t["notes"], re.I):
             if m in tasks and m != t["id"] and tasks[m]["status"] in ("Отклонена", "Отменена"):
                 pairs.add((m, t["id"]))
     return [{"from": a, "to": b, "kind": "succ"} for a, b in sorted(pairs)]
@@ -148,7 +160,7 @@ def check_edges(tasks):
     out = []
     for t in tasks.values():
         if t["role"] == "Тестер":
-            m = [x for x in re.findall(r"T-\d{3}", t["title"]) if x != t["id"] and x in tasks]
+            m = [x for x in re.findall(r"T-\d{3,}", t["title"]) if x != t["id"] and x in tasks]
             if m:
                 out.append({"from": t["id"], "to": m[0], "kind": "check"})
     return out
@@ -190,7 +202,7 @@ def origins(tasks, goal_text):
         txt = t["title"] + " " + t["notes"]
         why = None
         if t["role"] != "Тестер":
-            for ref in sorted(set(re.findall(r"T-\d{3}", txt))):
+            for ref in sorted(set(re.findall(r"T-\d{3,}", txt))):
                 r = tasks.get(ref)
                 if r and r["id"] != t["id"] and r["role"] in ("Тестер", "Деплоер") and r["c0"] < t["c0"]:
                     t["origin"], why = r["role"], f"находка в {ref} ({r['role'].lower()})"
@@ -215,7 +227,7 @@ def sizes():
     for line in out.splitlines():
         if line.startswith("@"):
             subj = line[1:].split("|", 1)[1] if "|" in line else ""
-            m = re.match(r"\[(T-\d{3})\]", subj)
+            m = re.match(r"\[(T-\d{3,})\]", subj)
             cur = res.setdefault(m.group(1), {"commits": 0, "files": set(), "codeFiles": set(), "add": 0, "del": 0, "codeAdd": 0, "codeDel": 0}) if m else None
             if cur is not None:
                 cur["commits"] += 1
@@ -260,8 +272,16 @@ def report_commit(res):
     return {"sha": found[0], "label": first[0] + ":", "line": first[1][:200]}
 
 
+def iso_day(s):
+    """YYYY-MM-DD -> ISO с часовым поясом; пустая или неразборчивая дата -> сегодня"""
+    try:
+        return datetime.fromisoformat(s or datetime.now().strftime("%Y-%m-%d")).astimezone().isoformat()
+    except ValueError:
+        return datetime.now().astimezone().isoformat()
+
+
 def main():
-    text = LEDGER.read_text(encoding="utf-8-sig")
+    text = LEDGER.read_text(encoding="utf-8-sig") if LEDGER.exists() else "| ID |\n|---|"  # no task yet: an empty dashboard
     head = next(i for i, l in enumerate(text.split("\n")) if l.startswith("| ID "))
     lines = text.split("\n")
     cols = split_row(lines[head])
@@ -276,7 +296,8 @@ def main():
     tasks = {}
     goalText = {}
     for r in rows:
-        tid = r["ID"]
+        tid = r.get("ID", "")
+        r = {**{k: "" for k in ("Title", "Stage", "Role", "Tool", "Status")}, **r}  # нет колонки в реестре - пустое значение, не исключение
         p = files.get(tid)
         body = p.read_text(encoding="utf-8-sig") if p else ""
         res = section(body, "Result")
@@ -284,7 +305,7 @@ def main():
         res_key = next((k for k in RESULT_RU if res_raw.startswith(k)), "")
         ind_raw = field(body, "Independent check").lower()
         ind = "tester" if ind_raw.startswith("tester") else "none" if ind_raw.startswith("none") else ""
-        status = STATUS_RU.get(r["Status"].lower(), r["Status"])
+        status = STATUS_RU.get(r["Status"].lower()) or LEGACY_STATUS.get(r["Status"].lower()) or r["Status"] or "Не задано"
         rel = f"docs/tasks/{p.name}" if p else ""
         upd = r.get("Updated", "")
         created = first.get(rel, "")[:10]
@@ -293,7 +314,7 @@ def main():
             "role": ROLE_RU.get(r["Role"], r["Role"]), "tool": tool_family(r["Tool"]),
             "toolRaw": r["Tool"],
             "status": status, "final": status in FINAL,
-            "result": RESULT_RU.get(res_key, "Нет отчёта"),
+            "result": RESULT_RU.get(res_key) or short(field(res, "Outcome") or field(res, "Status"), 60) or "Нет отчёта",
             "outcomeSrc": "Outcome" if field(res, "Outcome") else ("Status" if field(res, "Status") else ""),
             "outcomeRaw": (field(res, "Outcome") or field(res, "Status"))[:240],
             "reportCommit": report_commit(res),
@@ -317,7 +338,7 @@ def main():
     verdicts = {}
     for t in tasks.values():
         if t["role"] == "Тестер":
-            m = [x for x in re.findall(r"T-\d{3}", t["title"]) if x != t["id"]]
+            m = [x for x in re.findall(r"T-\d{3,}", t["title"]) if x != t["id"]]
             if m:
                 verdicts.setdefault(m[0], []).append((t["id"], t["verdict"], t["status"]))
     for t in tasks.values():
@@ -343,7 +364,7 @@ def main():
 
     timeline, dep_edges, commits = history()
     for t in tasks.values():
-        tl = timeline.get(t["id"]) or [[datetime.fromisoformat(t["created"] or datetime.now().strftime("%Y-%m-%d")).astimezone().isoformat(), t["status"]]]
+        tl = timeline.get(t["id"]) or [[iso_day(t["created"]), t["status"]]]
         t["timeline"] = tl
         t["createdAt"] = min([tl[0][0]] + ([first[t["file"]]] if t["file"] in first else []), key=lambda x: datetime.fromisoformat(x))
         t["endAt"] = terminal_end(tl)
@@ -358,7 +379,7 @@ def main():
     pings = sorted(ts for ts, _ in allc)
     work = {}  # коммиты исполнителей: тема начинается с [T-NNN]
     for ts, subj in allc:
-        m = re.match(r"\[(T-\d{3})\]", subj)
+        m = re.match(r"\[(T-\d{3,})\]", subj)
         if m:
             work.setdefault(m.group(1), []).append(ts)
     for t in tasks.values():

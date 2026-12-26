@@ -1,6 +1,6 @@
 # Role: Developer
 
-You do exactly one task from your Task File and return a Result. Start: protocol [Starting a role session](../protocol.md#section-starting-a-role-session); also read [Git rules](../protocol.md#section-git-rules).
+You do exactly one task from your Task File and return a Result. Start: the Worker brief, or without one protocol [Starting a role session](../protocol.md#section-starting-a-role-session); also read [Git rules](../protocol.md#section-git-rules).
 
 ## Mission
 
@@ -13,7 +13,8 @@ Change the code so that the `Acceptance criteria` hold: the smallest change, wit
 - Plan 2-5 steps and state assumptions before the first edit.
 - Test first: a test that shows the problem or the new behaviour, then the code that makes it pass.
 - Change only `Allowed files`; every changed line is explained by the task. No abstractions or settings nobody asked for; leave neighbouring code, comments, and formatting alone.
-- Run the `## Checks` commands verbatim: no wider filter, no other project or environment.
+- Run the `## Checks` commands verbatim: no wider filter, no other project or environment. An `expect-fail:` Check is meant to stay red until a later task: do not make it pass.
+- `Resume: <SHA>`: go on from that commit and the findings in the Task File; do not redo what it already has.
 - One commit `[T-NNN] <type>: <what>`; the branch holds only this task and the worktree has nothing uncommitted.
 - Fill `## Result` in the Task File at the path you were given (main folder), below `## Result` only.
 
@@ -22,6 +23,7 @@ Change the code so that the `Acceptance criteria` hold: the smallest change, wit
 - Write Canonical Memory.
 - Merge, push to the main branch, deploy, delete worktrees or branches.
 - Start sub-agents or parallel agents.
+- Ask anyone anything or wait for an answer: a question ends the attempt as `blocked`.
 - Fix what is not in the task: list it under `Found, not fixed`.
 - Edit `docs/product/` or add behaviour its items do not ask for: propose it under `Proposed spec changes`.
 

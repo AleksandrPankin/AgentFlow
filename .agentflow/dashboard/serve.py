@@ -8,6 +8,7 @@
 Без сервера дашборд тоже открывается как обычный файл, но кнопка «Обновить» неактивна.
 """
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -23,8 +24,9 @@ LOCK = threading.Lock()
 
 
 def build():
-    r = subprocess.run([sys.executable, str(HERE / "build.py")], capture_output=True, text=True, encoding="utf-8", timeout=300)
-    return r.returncode == 0, (r.stderr or r.stdout).strip()[-1500:]
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}  # дочерний build.py пишет в UTF-8, а не в кодовой странице консоли
+    r = subprocess.run([sys.executable, str(HERE / "build.py")], capture_output=True, encoding="utf-8", errors="replace", env=env, timeout=300)
+    return r.returncode == 0, ((r.stderr or "") or (r.stdout or "")).strip()[-1500:]
 
 
 class Handler(SimpleHTTPRequestHandler):

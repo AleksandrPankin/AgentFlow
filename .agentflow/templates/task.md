@@ -7,6 +7,8 @@ Role: developer | tester | deployer
 Tool: claude | codex | agy | antigravity      <!-- .agentflow/roles/tool-routing.md -->
 Model: default                                <!-- small | standard | strong | <id from .agentflow/tools/models.json>; .agentflow/roles/tool-routing.md, Choosing the model -->
 Effort: default                               <!-- low | medium | high | xhigh | max (per tool in .agentflow/tools/models.json) -->
+Kind: feature                                 <!-- mechanical | feature | integration | data | research | check (tester) | deploy: what the statistics compare -->
+Needs: none                                   <!-- only what the task cannot do without: browser | web | mcp:<server> | skill:<name>; the worker gets nothing else -->
 Stage: <Stage number from docs/plan.md>
 Spec: <FR-###, AC-###, ADR-###> | none - <reason> | spike - <Q-ID>   <!-- with docs/product/ only; developer: required; items PROPOSED or APPROVED -->
 Depends on: T-xxx | none
@@ -15,9 +17,11 @@ Worktree: <worktrees>\<repo>-t-NNN-slug       <!-- developer; <worktrees> from P
 Risk: low | risky | critical                  <!-- developer; what a failure costs: .agentflow/protocol.md, Task lifecycle, Flow 1 -->
 Independent check: tester | none - <reason>   <!-- developer; risky, critical: tester -->
 Acceptance test: T-xxx                        <!-- developer, Risk critical: the done task (another tool or model) that wrote the test; its files go to Do not touch -->
-Resume: none                                  <!-- after a failed attempt: <commit SHA> | start fresh -->
+Resume: none                                  <!-- after a failed attempt: <commit SHA> | start fresh (the draft is saved, then dropped) -->
 Verifies: T-xxx @ <SHA>                       <!-- tester: checked task and commit -->
 Deploys: <SHA>                                <!-- deployer -->
+On failure: rollback                          <!-- deployer: rollback | fix-forward (no active user depends on the service) -->
+Rollback: <runbook section or command>        <!-- deployer with On failure: rollback -->
 Target: staging | prod                        <!-- deployer; tester after a deploy. Pre-merge tester: delete the line -->
 
 ## Goal
@@ -32,7 +36,7 @@ One or two sentences: what must be different.
 
 ## Allowed files
 
-<!-- Tests that check the changed behaviour belong here too: an old test that contradicts the task, left in Do not touch, guarantees `blocked`. -->
+<!-- One pattern per bullet. Tests that check the changed behaviour belong here too: an old test that contradicts the task, left in Do not touch, guarantees `blocked`. -->
 
 - what may change (tester, deployer: nothing)
 
@@ -63,7 +67,9 @@ One or two sentences: what must be different.
 
 <!-- Exact commands that prove the criteria; the worker and acceptance run them verbatim (PowerShell on Windows, sh elsewhere).
      Narrow: one spec file or filter; local only (AGENTFLOW_TARGET=local).
-     A check without a command (screenshot, manual step): its own line without backticks, and give the task a Tester. -->
+     A check without a command (screenshot, manual step): its own line without backticks, and give the task a Tester.
+     The launcher tries each command once on the main branch: it may fail there, but not by a wrong path or option; costly or
+     unsafe to try: end the line with (no dry-run). `- expect-fail: `<command>` - until T-xxx`: red on purpose until that task. -->
 
 - `<command>` - which criterion it proves
 

@@ -3,7 +3,7 @@
 **A team of AI coding agents with shared project memory.**
 Run one software project with several AI sessions (Claude Code, Codex CLI, Antigravity) without losing state or overwriting each other's work.
 
-![version](https://img.shields.io/badge/version-3.0.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tools](https://img.shields.io/badge/Claude%20Code%20·%20Codex%20·%20Antigravity-supported-lightgrey)
+![version](https://img.shields.io/badge/version-3.0.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tools](https://img.shields.io/badge/Claude%20Code%20·%20Codex%20·%20Antigravity-supported-lightgrey)
 
 ## The problem
 
@@ -32,9 +32,11 @@ flowchart LR
 | **Four roles** | The Orchestrator plans and accepts; Developer, Tester, and Deployer work one task each in a fresh session. |
 | **Tasks by template** | A Task File says what, where, which files, which tool, model, and effort. The launch is refused if it is incomplete. |
 | **Several CLIs** | Claude Code, Codex CLI, Antigravity CLI; the Orchestrator routes by strength, remaining limit, and cost. Model tiers `small / standard / strong` in `models.json`. |
-| **Wake-up** | `run-task.ps1 -Wait` runs in the background at zero token cost and wakes the Orchestrator when a worker finishes. |
+| **Lean workers** | A worker starts with its rules, its task, and nothing of your setup: MCP servers, plugins, skills, and web access only when the task names them. |
+| **Wake-up** | `run-task.ps1 -Wait` runs in the background at zero token cost and wakes the Orchestrator when a worker finishes, hits a usage limit, or goes quiet. |
 | **Product definition** | Vision, Brief, PRD, Architecture templates with gates G0-G5. A task cites requirement IDs; unapproved requirements block the launch. |
 | **Dashboard** | Read-only, Russian interface: task table with filters, Gantt, Kanban by status, timeline, links between tasks. |
+| **Cost of the work** | `stats/`: one page per computer with the spend of every project, task, and model, read from the files the tools write anyway. |
 | **The human's queue** | Questions for the owner go to `docs/state/owner-tasks.md`; work does not wait, except for keys, money, production, and irreversible steps. |
 
 ## Why you can trust the result
@@ -42,8 +44,9 @@ flowchart LR
 - **Accepted only on evidence:** `gate.py verify` must pass, and the ledger moves only along allowed transitions.
 - **Independent Tester** in a disposable checkout, preferably on another model.
 - **Risk scale** `low / risky / critical`: for risky tasks the Tester proves the tests fail without the change; critical ones need an acceptance test written separately.
+- **Nothing is lost:** a rejected or interrupted task keeps its commits under `archive/` tags and its unsaved files as a draft.
 - **Production only with the human's yes**, given in the Deployer session.
-- The template was audited file by file against FPF (see Credits) and has regression checks of its tools: `python dev/test_gate_spec.py`.
+- The template was audited file by file against FPF (see Credits) and has regression checks of its tools: `dev/test_*.py`.
 
 ## Start
 
@@ -77,7 +80,7 @@ Inside `.agentflow/`:
 | `dashboard/` | read-only view for the human: task table, filters, Gantt, Kanban by status, timeline (`python .agentflow/dashboard/build.py`) |
 | `CHANGELOG.md` | what changed in each version, with migration notes |
 
-This repository mirrors a project: its own `docs/` is the template's memory, and `dev/` holds regression checks of the tools; neither is copied into projects.
+This repository mirrors a project: its own `docs/` is the template's memory, `dev/` holds regression checks of the tools, and `stats/` the statistics page, installed once per computer; none of them is copied into projects.
 
 </details>
 

@@ -140,9 +140,7 @@ tr.row.sel{background:var(--chip);outline:2px solid var(--accent);outline-offset
 /*FILTERBAR_JS*/
 const DATA = __DATA__;
 const P = C.prep(DATA), T = P.tasks, calcAct = C.activeModel(P.pings, 60);
-const ST = {"Отменена":"--s-canc","Отклонена":"--s-rej","Заблокирована":"--s-block","В очереди":"--s-ready","В работе":"--s-work","На приёмке":"--s-review","Принята":"--s-done"};
-const ORIGINS = ["Владелец","Оркестратор","Тестер","Деплоер"];
-const ST_ORDER = Object.keys(ST);
+const {ST, ORIGINS, ST_ORDER} = C; // общие словари из common.js: C.prep дополняет их значениями из данных
 const col = s => `var(${ST[s]||'--s-ready'})`;
 const DIMS = C.makeDims(T, t=>t.status);
 const sel = {}; DIMS.forEach(d=>sel[d.k]=new Set());
