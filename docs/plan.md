@@ -47,3 +47,11 @@ Stages 3-6 are implemented and merged into `main`; one pilot on a live project (
 Status: current.
 
 Exit criteria: 3.0.0 committed (`.agentflow/CHANGELOG.md`); `python dev/test_gate_spec.py` passes on the new layout; a launcher smoke run (`-Manual`, `-Status`, `-MarkFinished`, dashboard build) passes in a throwaway project; the skill `integrate-agentflow` installs AgentFlow into one live project (brownfield or migrate) without rewriting project text, and the human's feedback is in `docs/state/known-issues.md`.
+
+Project A (document analysis, greenfield install of 3.0.0) gave the first field feedback (`docs/state/known-issues.md`, 2026-10-18); a brownfield or migrate install is still open.
+
+### Stage 7. Field fixes and the owner's requirements (3.0.1 to 3.3.0)
+
+Status: current. R1 (`v3.0.1`), R2 (`v3.1.0`), and 3.1.1 (`v3.1.1`, statistics page with norms and a focus) shipped 2026-12-27; R3 and R4 planned.
+
+Exit criteria: releases R1-R4 of `docs/state/plan-next.md` §3 "Order of work" shipped in that order (D15), each code fix with a `dev/` case that fails on 3.0.0; the scripts in `dev/` pass; project A updated as the pilot of the roles release, its local patches moved out of `.agentflow/`; the quota gate refuses the fixture "5h free, weekly 1% left".

@@ -187,3 +187,75 @@ Why: the human saw two `docs` folders at different levels and one flow cut in tw
 Decision: install, update, migration, and repair are done by a session without a role following `.agentflow/install.md`, modelled on the human's skill `integrate-memory` (modes, reconnaissance, file classes, filling without inventing, placeholder check, report); Claude Code starts it with the new user-level skill `integrate-agentflow`, a thin pointer to `install.md`. The plan comes before any change, and the commit after the human's "ok" on the diff. `integrate-memory` stays unchanged as a separate function.
 
 Why: the human does not trust scripts to merge a live project ("they can lose something by a mask"); the session must read both sides and merge. The procedure lives in the template so it changes with the version, and it is read only at install, so daily sessions pay no tokens for it. Rejected: an `install.py` with dry run and `--write` (proposed, declined by the human); the full procedure inside the skill (it would drift from the template version).
+
+## 2026-12-27
+
+### Only a real defect returns a task; the owner's word is needed for a total check
+
+Decision: a task goes back on a `fail` criterion or on a blocking finding with a reason, an impact, and evidence; everything else is a follow-up. The Orchestrator may waive a blocking finding only for `Risk: low`, never a secret or data loss. `Check mode: strict` is the owner's order. After two returns in a chain the approach changes.
+
+Why: in a field project a purely formal finding went round between Developer and Tester again and again. The owner: formal findings do not hold work; `risky` means high-risk and is not let through. Rejected: a limit on rounds that lowers `Risk`; a follow-up that covers a failed criterion (a tester could hide a defect in it).
+
+### Workers get only what the task needs
+
+Decision: no MCP server, plugin, skill, or web access of the human for a worker unless `Needs:` names it; the rules come as one brief, the same for every task of a role.
+
+Why: the owner forbids passing what is not needed; the first call fell from 49k to 17-23k tokens (Claude) and from 23k to 10-12k (Codex), and it is read again on every call. Rejected: `plugin:<name>` as a whole (it brings unknown tools).
+
+### Statistics are read from the tools' own session files, one folder per computer
+
+Decision: `stats/` of the template is installed once per computer, never into a project; agents write nothing for it. Two units: weighted tokens and dollars at list prices. A daily run and a run after every attempt.
+
+Why: agents' own reports cost tokens and are not evidence; Claude deletes its session files after about 30 days. Details: `docs/state/design-statistics.md`.
+
+### A standing production approval for one day
+
+Decision: the human may give the Deployer session one yes for the day; scope and limits are in the protocol, Standing production approval; verify checks the day, the words, and the time.
+
+Why: the owner agreed on condition of a limited scope; one yes per deploy can hold a whole day of deploys. Rejected: an approval passed on by the Orchestrator or kept in a file (nobody could tell it from an invented one); server changes and production data under it.
+
+### One register for owner requests; no owner task for the feedback
+
+Decision: a request lives in `docs/tasks/owner-requests.md` from the words to the last feedback, in rounds. Four stored states (`open`, `ready`, `confirmed`, `withdrawn`); "in work" and "returned" follow from tasks and rounds. The feedback lines are in the register itself, not in an owner task `Подтвердить: REQ-NNN` as planned (`plan-next.md`, R2 item 3).
+
+The feedback is stored twice on purpose: verbatim as a quote, and sorted into points. The file alone closes a request only when both «Добавить» and «Убрать» say that there is nothing; an empty line is not a yes.
+
+Why: a second record of the same question would have to be opened, closed, and kept in step; the dashboard shows both kinds under one heading. No "not received" answer (the owner, D16). Words with nothing sorted into good, add, or remove are refused, so that a request is never closed by a guess. `declined` is dropped: only the owner ends a request.
+
+### The origin of a task is one ledger column with the round
+
+Decision: `Origin` = `REQ-003.2` or `none - <reason>`, the last column, because older readers take columns by position. The tool adds the round; testers, deploys, and successors inherit.
+
+Why: the round makes the cost of each delivery visible; an origin in the Task File would be a second copy. Rejected: `T-NNN` as an origin (planned in I2): a finding fixed for a request belongs to that request, any other is `none - found by T-NNN`.
+
+### Work of other projects is found by names in the order
+
+Decision: in a Claude Code session of a project without AgentFlow, every call from the order (or the agent's own call) that names `<project>#REQ-NNN`, `<project>#T-NNN`, or a Task File of the project to the next order counts for that work, class "named". An order is a line of a person or a message of another session; skill texts, summaries, and task notifications are not. In a project with AgentFlow only the calls that name nothing, up to the first task notification: the rest is its own work. Two projects with the same folder name are told apart by the whole path or the registered name.
+
+Why: no agent has to report anything. The sessions of an infrastructure project do much of their work for other projects. Rejected: `-MarkFinished -Session <id>` (planned): one more thing to forget.
+
+### The statistics page shows quality and any dates (3.1.1)
+
+Decision: six tabs around the questions "what was accepted", "what was redone and why", "what it cost"; every figure for any two dates. A defect found after acceptance is recorded once, on the owner's request of the kind `problem` (`request ready --broke`), not in a register of its own.
+
+Why: the owner's mockup from ChatGPT (`AgentFlow_Operations_Dashboard.html`) asked for accepted work, repeats, failures, and lead time; most of them were already in the ledger, `.runtime`, and `verify.json`. Taken: those figures, facts kept apart from estimates, the formula table. Rejected: a synthetic-data mode, a block about one release, English names of the figures, a comparison of start context before and after.
+
+A price is given only for tasks whose sessions are all there. Why: the first figures told to the owner were too low, because Claude Code had already deleted a part of the older sessions.
+
+### Every figure of the statistics has a question and a norm (3.1.1)
+
+Decision: a norm for now and a goal after it for each figure, a focus chosen by the page, a cause and an action from the data. Values, reasons, and the rule of the focus: `design-statistics.md`, Norms. The page never reloads under the reader.
+
+Why: the owner could not tell from the numbers whether they were good or bad. Two steps, because one bar that nobody reaches today says nothing about progress.
+
+Taken from the review the owner pasted (ChatGPT, 2026-12-27): the chain question, fact, target, deviation, cause, action; both steps, with nearly the same values as found here; cost of redoing by cause; "not measured" kept apart from zero. Not taken: that fewer refusals for the form would cut the cost of redoing by the same share: a refusal may cost one repeat or nothing, and most refusals that name the form had another reason too.
+
+Rejected: norms in a settings file (one owner, one page; a line in `template.html` is enough); a statistical test for every verdict (a rule of five cases can be explained in one line).
+
+### No data of the owner's projects in this repository
+
+Decision: the repository is public. Names and paths of the owner's projects, their figures (spend, tokens, shares, times), and permissions given in them never go into a committed file, a commit message, or a tag. Such evidence lives in `docs/state/private/`, which git ignores; public texts say "project A" and what was learned. Before a push every new commit is searched, not only the last state.
+
+Why: the owner's words on 2026-12-27: this must not happen. The commits of 3.0.1 to 3.1.1 were rebuilt without such data before the first push, so they differ from the ones the owner's computer had before.
+
+Rejected: a second, private repository (two histories of one template to keep in step); a squash of everything into one commit (the versions would lose their tags).

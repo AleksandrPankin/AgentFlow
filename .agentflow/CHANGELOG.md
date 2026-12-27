@@ -13,6 +13,7 @@ The statistics page says how the work goes, whether that is good or bad, and wha
 - Before: tasks and requests of the last 60 days only. Now from the first launch; days before the first complete one (30 days before the first pass, `store/since.<computer>.txt`) are marked, and a price is given only for tasks whose sessions are all there.
 - An open page no longer reloads itself: a button «Есть новые данные, обновить» appears in a place kept for it. Several tasks can stay open, and nothing moves under the pointer. Colours of the owner's design system.
 - `ledger.py request ready --broke "T-012 | REQ-002 | none - <why>"`: a request of the kind `problem` names the accepted work that caused it. Asked for once per request.
+- Template checks: `dev/test_page.py`, the page in a headless browser on made-up data (needs Playwright).
 
 Update from 3.1.0: replace `.agentflow/`; copy `stats/app/` and `stats/README.md` over the installed statistics and run `Обновить.cmd`. The stored data stays.
 

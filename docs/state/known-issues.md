@@ -3,7 +3,7 @@
 Errors, dead ends, and constraints of the AgentFlow template. Each entry: date, issue, when to look again.
 
 - 2026-10-03 - Claude as Tester cannot be sandboxed on Windows: review isolation is detected after the attempt (attempt `error`), not prevented. Reopen if Claude Code gets a Bash sandbox on Windows.
-- 2026-10-03 - `limitHit` is a text match ("usage limit", "rate limit", "quota") on the last 50 log lines; a task whose output mentions these words can be misread. Reopen if a tool reports limits in a structured way.
+- 2026-10-03, changed 2026-12-27 - `limitHit`: Claude reports limits as events, Codex by its own `ERROR:` line (3.0.1). Antigravity CLI is still a text match on its transcript. Reopen if agy reports limits in a structured way.
 - 2026-10-03 - Attempt records and logs are not committed (verify records are, since 2.4.0): on a fresh clone an old task's verify cannot be re-run, while its acceptance evidence stays in `T-NNN.verify.json`.
 - 2026-10-03 - `## Checks` commands run in PowerShell on Windows and `sh` elsewhere; a command written for another shell fails verify.
 - 2026-10-03 - Antigravity IDE cannot be automated: its attempts are `-Manual` and end with `-MarkFinished`.
@@ -16,3 +16,14 @@ Errors, dead ends, and constraints of the AgentFlow template. Each entry: date, 
 - 2026-10-09 - 3.0.0 is checked by `dev/test_gate_spec.py` (58 cases) and one launcher smoke run in a throwaway project (`-Manual`, `-Status`, `-MarkFinished`, dashboard build); the install procedure `install.md` and the skill `integrate-agentflow` have not yet run on a real project. Reopen after the NelliRadar pilot.
 - 2026-10-09 - After a 2.x -> 3.0 migration the dashboard timeline and task dates start at the migration commit: git history is read from `docs/tasks/` without `--follow`. Reopen if the human needs the older history in the dashboard.
 - 2026-10-09 - `dev/test_gate_spec.py` needs Python 3.12+ (`shutil.rmtree(onexc=...)`); the tools themselves do not.
+- 2026-10-18, closed 2026-12-27 - 3.0.0 field defects of project A (limit not seen, whitespace fails the end check, tester report deleted, no parallel cap, Refresh on Windows, empty diff accepted) are fixed in 3.0.1. Still open: the recorded model is the requested one; the statistics read the real one from the session file.
+- 2026-12-27 - 3.0.1 is checked by `dev/` (four scripts) and by real workers of Claude and Codex in a throwaway project. Not checked: agy (signed out on this computer), non-Windows, the Refresh button of the project dashboard in a browser, how minimized windows look. Reopen after the first live project.
+- 2026-12-27 - Git-ignored files in a worktree are not saved by `-Cleanup`; it names them. They can be large (builds, data), so saving all of them is no option. Reopen if a project loses work this way.
+- 2026-12-27 - `run-task.ps1` is often called several times in one PowerShell session: a file handle opened there lives until the session ends unless it is disposed. `-Accept` did that once; `dev/test_launcher.py`, scenario `one_session`, covers it.
+- 2026-12-27 - Codex 0.180: `-c mcp_servers={}` does not empty the list, a worker still got the human's browser; servers are switched off one by one. Reopen on a new Codex version.
+- 2026-12-27 - First call of a Claude Sonnet worker is 23k tokens, not the planned 15k: about 18k are the tool's own system prompt and tools.
+- 2026-12-27 - `dev/test_page.py` needs Playwright with Chromium; without it the script says NOT RUN and exits with an error, never "pass". The norms are written there a second time: change them in both places.
+- 2026-12-27 - The statistics cannot say why tasks are repeated, how often requests fit at the first showing, or how much breaks after acceptance until projects run 3.0.1 / 3.1.0 / 3.1.1: all finished tasks so far are from 3.0.0. The tab «Запросы» has been seen with made-up data only. Reopen after the first live project.
+- 2026-12-27 - A contrast check of text alone passed while chart fills were under 3:1 and a scale fill was 2.57:1. Check fills against what is under them, in both themes. A visually hidden label in a scrolling table widens the whole page unless the table wrapper is `position: relative`.
+- 2026-12-27 - The project dashboard `.agentflow/dashboard` has not been checked against the owner's UX/UI requirements. Reopen when it is changed next.
+- 2026-12-27 - The sandboxed Codex tester cannot write the git index: it takes old file versions with `git show`, not `git checkout`.
