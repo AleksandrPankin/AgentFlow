@@ -4,11 +4,14 @@ What changed in each AgentFlow version. Why it changed: the template's `docs/sta
 
 ## 3.1.1 - 2026-12-27
 
-The statistics page shows how the work goes, not only what it costs; any dates.
+The statistics page says how the work goes, whether that is good or bad, and what to put right first; any dates.
 
-- Page rebuilt: Обзор (accepted, at the first try, usual time and price, limit stops, requests closed in one round, per project, beside the days before), Запросы, Качество (redone and rejected work, its cost, why acceptance refused, defects found after acceptance), Расход, Модели (developer and tester apart; shares only from five tasks), Данные и формулы (every formula, its source, fact, calculation, or estimate).
+- Norms: every figure has its question, a norm for now, and a goal after it, each with its reason (tab Данные и формулы). They are proposals to start from, checked against published studies. Fewer than five cases: no verdict.
+- Обзор starts with the focus: the figure farthest from its norm, with its cause from the data and what to do. Then eight cards, the list of what to put right in that order, the projects against the norms, and whether redoing goes down.
+- Page rebuilt: Обзор, Запросы, Качество (redone and rejected work, its cost by cause, why acceptance refused, defects found after acceptance), Расход, Модели (developer and tester apart; shares only from five tasks), Данные и формулы (every formula, its source, fact, calculation, or estimate).
 - Dates: 7, 30, 90 days, all time, or any two dates; every figure is counted for them. Dates, project, unit, and search are in the address of the page. Dollars are the default unit.
 - Before: tasks and requests of the last 60 days only. Now from the first launch; days before the first complete one (30 days before the first pass, `store/since.<computer>.txt`) are marked, and a price is given only for tasks whose sessions are all there.
+- An open page no longer reloads itself: a button «Есть новые данные, обновить» appears in a place kept for it. Several tasks can stay open, and nothing moves under the pointer. Colours of the owner's design system.
 - `ledger.py request ready --broke "T-012 | REQ-002 | none - <why>"`: a request of the kind `problem` names the accepted work that caused it. Asked for once per request.
 
 Update from 3.1.0: replace `.agentflow/`; copy `stats/app/` and `stats/README.md` over the installed statistics and run `Обновить.cmd`. The stored data stays.
