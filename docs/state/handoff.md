@@ -2,7 +2,7 @@
 
 ## As of
 
-2026-12-28. 3.1.1 = `b1cdbb3`, on GitHub with tags `v3.0.1`, `v3.1.0`, `v3.1.1`. The repository is public. After it one local commit, not pushed: state texts and names of the owner's projects removed; no code.
+2026-12-28. 3.1.1 = `b1cdbb3`, on GitHub with tags `v3.0.1`, `v3.1.0`, `v3.1.1`. The repository is public. After it only state texts, with the names of the owner's projects removed; no code, no new tag.
 
 ## Goal
 

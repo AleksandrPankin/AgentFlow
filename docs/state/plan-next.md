@@ -43,7 +43,7 @@ What they contain: `.agentflow/CHANGELOG.md`; why: `docs/state/decisions.md` 202
 
 Seven agents reviewed the page; every remark was checked against the data and the code. Full list with figures, authors, and what was not taken and why: local, `worklog_for_anaysis/00_Сводка замечаний к дашборду.md`. Not started. Corrected on the same day after a second check: the update of a live project does not wait for the page. The page is counted anew from the source records on every build, so a later fix also corrects the past.
 
-1. Done 2026-12-28: names of two of the owner's projects and a local path replaced in the current files (`decisions.md`, 2026-12-27, No data of the owner's projects in this repository). The published history still has them: a separate question to the owner.
+1. Done 2026-12-28: names of two of the owner's projects and a local path replaced in the current files (`decisions.md`, 2026-12-27, No data of the owner's projects in this repository). The published history stays as it is (the owner, 2026-12-28): what it names is acceptable, no other project may appear. Checked on 2026-12-28 against the full list of the owner's folders: no other project in the history or in the new commits.
 2. Update one live project to 3.1.1 (`current-step.md`), beside item 3.
 3. Counting errors:
    - a finished task without any launch record counts as accepted at the first try (`CH` in `template.html`): leave it out and say how many;
