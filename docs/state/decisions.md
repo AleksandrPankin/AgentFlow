@@ -90,13 +90,13 @@ Why: it was crystallized on one real project and the entities and flow are the s
 
 Decision: `run-task.ps1 -Wait` blocks in the shell and exits at the first finished task with one line; the Orchestrator runs it in the host's background mode (Claude Code `run_in_background`). Finished = process ended, or for interactive tools and manual attempts a valid `Outcome:` stable for a grace period. The launcher closes a finished interactive window as `exited`; a Developer only with a clean worktree at `Change`.
 
-Why: an idle chat session never reacted to finished workers, and the human became the dispatcher (Calbot T-001). Rejected: self-paced polling (a full model turn per tick), worker-to-Orchestrator messages (Claude-only), waiting for the human to type `/exit`.
+Why: an idle chat session never reacted to finished workers, and the human became the dispatcher (project B). Rejected: self-paced polling (a full model turn per tick), worker-to-Orchestrator messages (Claude-only), waiting for the human to type `/exit`.
 
 ### Result read by keyword for waking, strictly for acceptance
 
 Decision: `gate.py result` reads `Outcome` and the role field tolerantly from the last `## Result` heading; `gate.py verify` stays strict. The difference is reported (`format=loose`).
 
-Why: workers decorate fields (`**Outcome:** Completed.`) and quote the heading; a strict reader never woke (Calbot), a tolerant verify would weaken the evidence.
+Why: workers decorate fields (`**Outcome:** Completed.`) and quote the heading; a strict reader never woke (project B), a tolerant verify would weaken the evidence.
 
 ### The launcher owns Antigravity folder trust
 
@@ -108,7 +108,7 @@ Why: the trust prompt for every new worktree blocked unattended runs, and the li
 
 Decision: Task Files name `Model: small | standard | strong` (or a listed id) and `Effort:`; `tools/models.json` maps them per tool, an env variable overrides per machine, preflight refuses what the table does not list, the attempt records what ran. No `Model:` line = no flag.
 
-Why: workers ran on whatever the user-level settings said, unrecorded, and the Orchestrator had no cost lever (Calbot). A tier survives model releases; one table changes, not every Task File. Rejected: model ids in Task Files by default (stale on every release), ids in the script.
+Why: workers ran on whatever the user-level settings said, unrecorded, and the Orchestrator had no cost lever (project B). A tier survives model releases; one table changes, not every Task File. Rejected: model ids in Task Files by default (stale on every release), ids in the script.
 
 ## 2026-10-07
 
@@ -259,3 +259,13 @@ Decision: the repository is public. Names and paths of the owner's projects, the
 Why: the owner's words on 2026-12-27: this must not happen. The commits of 3.0.1 to 3.1.1 were rebuilt without such data before the first push, so they differ from the ones the owner's computer had before.
 
 Rejected: a second, private repository (two histories of one template to keep in step); a squash of everything into one commit (the versions would lose their tags).
+
+## 2026-12-28
+
+### The Orchestrator raises its own effort through a command
+
+Decision: the Orchestrator runs on the strongest model. Its effort goes up to `xhigh` without the human in two cases: before the Task Files of a Stage are written, and after the second rejection in a chain with the cause `model`, `defect`, or `task-file`. The means is a command with `effort: xhigh` in its header that the Orchestrator calls itself; `ledger.py` counts the rejections and prints the order to call it. Planned: `plan-next.md`, 3.1.2, item 4.
+
+Why: the owner's words: splitting needs the smartest model, and the effort is what is left to choose. A few points per level are measured by others, none of them for splitting, so the dear level goes only where an error costs most.
+
+Rejected: Sonnet as Orchestrator (the owner, 2026-12-27); `xhigh` for the whole session (the price rises on every turn, the gain over `high` is uneven); a hook that sets the effort (Claude Code has none); the launcher raising the effort of workers after a failure (the owner, 2026-12-28).

@@ -39,6 +39,44 @@ What they contain: `.agentflow/CHANGELOG.md`; why: `docs/state/decisions.md` 202
 - Worker start context: 17k Haiku, 23k Sonnet, 10-12k Codex with the brief; the goals of 15k and 8k are not met, Sonnet's own prompt and tools take about 18k.
 - Bureaucracy share of a task (T2 below).
 
+#### 3.1.2: the statistics page after seven reviews (2026-12-27)
+
+Seven agents reviewed the page; every remark was checked against the data and the code. Full list with figures, authors, and what was not taken and why: local, `worklog_for_anaysis/00_Сводка замечаний к дашборду.md`. Not started. Corrected on the same day after a second check: the update of a live project does not wait for the page. The page is counted anew from the source records on every build, so a later fix also corrects the past.
+
+1. Done 2026-12-28: names of two of the owner's projects and a local path replaced in the current files (`decisions.md`, 2026-12-27, No data of the owner's projects in this repository). The published history still has them: a separate question to the owner.
+2. Update one live project to 3.1.1 (`current-step.md`), beside item 3.
+3. Counting errors:
+   - a finished task without any launch record counts as accepted at the first try (`CH` in `template.html`): leave it out and say how many;
+   - a task returned by its Tester is counted as a passed check: `read_checks` in `collect.py` does not read `verdict` and `blocking` of `verify.json`. Records before 3.0.1 do not have these fields: for them read `Verdict` from the Tester's Task File. Show returns by a Tester apart from acceptance refusals: added together, the share of refusals would jump after an update with no worse work;
+   - tab «Модели»: open and cancelled tasks are in the denominator, and the heading and the table use two thresholds (10 and 5 tasks);
+   - price by model: the full price of an accepted piece of work (checks, repeats, replacements, share of the Orchestrator), not the Developer's launches alone, which make a cheap model look several times cheaper than it is;
+   - sums that cover a part only (price known for some tasks, projects with AgentFlow only) do not say so; launches that ended in an error other than a limit are shown nowhere, and a launch that ended normally can count as a limit stop; an empty task link `T-`;
+   - weighted tokens of different models are added up: no total across models;
+   - `dev/test_page.py` needs `locale="ru-RU"`: it fails on a computer with other settings.
+4. Orchestrator: show its share (sessions in the project folder without a task of their own; an estimate, ordinary chats fall in too) and its effort (Claude Code writes `effort` and `thinking_tokens` on every call). The model stays the strongest one: the owner refused a trial of `standard` on 2026-12-27, because splitting needs the smartest model. Session level: `high` is proposed, not yet accepted. Vendor and independent measurements give a few points per level, and `xhigh` over `high` is uneven; none of them measures splitting. A replay of past goals on `medium`, `high`, and `xhigh` would, and waits for the owner's yes. The length of the context costs the Orchestrator far more than its thinking, so the ceiling of 3.0.1 in the live projects (item 2) comes first. Figures: `docs/state/private/orchestrator-effort.md` (local).
+   Raising the effort without the human (accepted by the owner on 2026-12-28, not started):
+   - a sixth command `.claude/commands/deep-split.md` with `effort: xhigh` in its header, called by the Orchestrator itself: find the cause, split or rewrite the task, run preflight and the Checks. Tested in Claude Code 2.1.358: `xhigh` from the next call to the end of the turn, then the session level again. `ultrathink` in a hook's text does nothing, and the docs name no hook that sets the effort;
+   - after errors: `ledger.py set ... --status rejected` counts the rejections in the chain (`Notes: -> T-xxx`) with the causes `model`, `defect`, and `task-file`; on the second in a row it prints a direct order to call the command. The causes `limit`, `environment`, `owner`, and `template` do not count: more thinking does not cure them;
+   - splitting a Stage: `roles/orchestrator.md` tells to call the same command before the Task Files of a Stage are written;
+   - in a tool other than Claude Code the printed line names the file to read; its effort is not raised (not tested in Codex);
+   - `CLAUDE_CODE_EFFORT_LEVEL` beats the command by the docs: it must not be set. The lists of "five commands" change (`install.md`, `GUIDE.md`, `CLAUDE.md`, `README.md`);
+   - accepted when a `dev/` test shows the line on the second counted rejection and not on the first or after `limit`, and a live session record shows the level going up and back;
+   - workers stay as they are (the owner, 2026-12-28): the Orchestrator sets their effort by the rule, the launcher raises nothing. That rule has to be single first: `tool-routing.md`, "Choosing the model", rule 3 says more effort before a stronger model, rule 4 says one tier up at once. The task history of four projects shows no gain from more effort for a Developer: the risk of the task decides. Proposed, not yet accepted: `medium` for every Developer, passed by the launcher (with `default` a tool takes the human's own setting, which can be `xhigh`), `high` for Testers, rule 3 goes. Figures: `docs/state/private/worker-effort.md` (local).
+5. After 30-40 finished tasks on the new version, because all data so far is from 3.0.0:
+   - first screen: spend by model (the data is in the page already), share of exact cost beside a price, less red, no card without data, one scale for the bars, colours of the tab «Расход», two links that lead to the wrong tab, "API list price" on «Обзор». The eight cards are the owner's order: fewer only with their word;
+   - focus: "at the first try" and "spent on redoing" are one problem; a small lead names both; the unit does not change the result. Not by money lost: limits cost next to nothing and time and refusals have no price, so it would always say "redoing";
+   - norms again: the price norm was taken from the data it judges. Another mark for norms without an outside reference, no verdict on differences that chance explains;
+   - the time of 9 in 10 tasks by project, risk and kind, change by month, CSV, sorting, print.
+6. A page to show others, without the names of projects and folders: earlier if the page has to be sent to someone.
+
+Found by the same reviews outside the page, to be decided with R3:
+
+- R3 is not built before the effect of 3.0.1 on returns is measured (below, "How we know it worked"); 3.1.0 shipped before that measurement.
+- The model of the Orchestrator is named nowhere (`tool-routing.md` names only the tool): see item 4.
+- Protocol, decision table, "verify fails": a replacement is not told to start from the code of the rejected task (`Resume: <SHA>`) when the approach was right.
+- "The cheaper model goes first" compares only the prices of the models, not the cost of a return (Tester, Orchestrator, new Task File). Put it into the formula before R3 item 4 automates the choice.
+- Two rules for the Tester contradict each other when the Developer ran on Codex: "Codex first" and "a different tool than the Developer" (`tool-routing.md`, rule 4). In the field the second one wins, so most checks run on Claude, which has no sandbox on Windows.
+
 #### R3 = 3.2.0: quota, timer, model choice by statistics
 
 1. **O7 Quota gate** (Q1, Q2) before every launch, for every window of the tool. Forecast = 80th percentile of past spend for the same model, role, and kind; under 5 records, the tier reserve. Free = remaining - open reservations - the Orchestrator's own reserve when it shares the account.
@@ -183,7 +221,7 @@ Tool probe command (spends quota; Q2 checks quota and entitlement for free); new
 
 ## 7. Carried from "Open items after 3.0.0"
 
-1. Pilot: NelliRadar with the skill `integrate-agentflow` (brownfield); project A already gives 3.0.0 field evidence (greenfield install).
+1. Pilot: project C with the skill `integrate-agentflow` (brownfield); project A already gives 3.0.0 field evidence (greenfield install).
 2. The fork `vcherstar/AgentFlow`: talk to the author before reusing anything (MIT, attribution); if its `tests/` comes in, the `dev/` scripts move there.
 3. Should `-Cleanup` also remove the worktree and branch (today Git rule 6)?
 4. Stall detector: deterministic idle time in Q4; the classifier stays rejected.

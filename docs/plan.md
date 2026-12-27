@@ -40,7 +40,7 @@ Status: current.
 
 Exit criteria: 2.4.0 committed on `release/2.4.0` (`5f74ce3`, FPF re-check fixes on top); `python dev/test_gate_spec.py` passes; the human copies the layer into one live project and its feedback is in `docs/state/known-issues.md`.
 
-Stages 3-6 are implemented and merged into `main`; one pilot on a live project (NelliRadar, skill `integrate-agentflow`) can close all four (`docs/state/current-step.md`).
+Stages 3-6 are implemented and merged into `main`; one pilot on a live project (project C, skill `integrate-agentflow`) can close all four (`docs/state/current-step.md`).
 
 ### Stage 6. Two folders: `.agentflow/` and `docs/` (3.0.0)
 
