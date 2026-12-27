@@ -1,6 +1,6 @@
 # Dashboard
 
-A read-only view of the project for the human (Russian interface): task table and filters (`out/index.html`), Gantt, Kanban by status (read-only, no dragging), timeline and links (`out/graph.html`). It never changes the project; it reads `docs/tasks/tasks.md` (Task Ledger), `docs/tasks/T-*.md` (Task Files) and git history. Template-owned: see `.agentflow/protocol.md`, section "Dashboard".
+A read-only view of the project for the human (Russian interface): what waits for the human, task table and filters (`out/index.html`), Gantt, Kanban by status (read-only, no dragging), timeline and links (`out/graph.html`). It never changes the project; it reads `docs/tasks/tasks.md` (Task Ledger), `docs/tasks/T-*.md` (Task Files), `docs/tasks/owner-requests.md` and `docs/state/owner-tasks.md` (if they exist) and git history. Template-owned: see `.agentflow/protocol.md`, section "Dashboard".
 
 ## Use
 
@@ -30,7 +30,7 @@ The dashboard is rebuilt on demand only, so without a request it can lag behind 
 
 | File | Role |
 |---|---|
-| `build.py` | reads ledger, Task Files, git; writes `out/*.html`; owns the data contract below |
+| `build.py` | reads ledger, Task Files, owner requests (parser: `.agentflow/tools/owner_requests.py`), owner tasks, git; writes `out/*.html`; owns the data contract below |
 | `serve.py` | local server for `out/` with the page's Refresh button |
 | `template.html`, `graph_template.html` | the two pages; `__DATA__` and `__PROJECT__` are replaced by `build.py` |
 | `common.css`, `common.js` | header, task card, shared helpers (inlined into both pages) |
@@ -49,9 +49,15 @@ The pages compare against these exact strings; change both sides together. The s
 | `tool` | ledger `Tool` | agent that did the work: Claude Code, Codex, Antigravity, or the raw value / «Не указан» |
 | `result` | Result `Outcome` (1.x: `Status`) | Завершено исполнителем, Частично завершено, Исполнитель заблокирован, Провал исполнителя, Откат выкладки, the raw text of an unknown value, «Нет отчёта». This is the worker's report, not acceptance |
 | `check` | `Independent check` and tester `Verdict` | Тестер: pass / частично / fail, Тестер назначен, Нужен тестер, нет отчёта, Без независимой проверки, Не задано (старая задача), `—` for non-developer tasks |
-| `origin` | estimated from text | Владелец, Оркестратор, Тестер, Деплоер (labeled as an estimate) |
+| `origin`, `originWhy` | ledger `Origin`: `REQ-NNN.<round>` Владелец, `none - <reason>` Оркестратор; empty (older tasks): estimated from text, Владелец, Оркестратор, Тестер, Деплоер, with «(оценка)» in `originWhy` | who set the task, and the request with its round or the reason |
+| `reqs`, `own` | ledger `Origin`; `OWN-###` in ledger `Notes` | requests of the task `[[id, round]]`; owner tasks it names |
+| `waitsOwner` | a waiting task whose `Notes` name an owner task that is not closed, or (without an ID) `владел` / `owner` | boolean |
+| top-level `requests` | `docs/tasks/owner-requests.md` | `id`, `title`, `status` (`ready` Ждёт твоего отзыва, `open` В работе, `confirmed` Закрыт, `withdrawn` Снят), `kind`, `rounds`: number `n` and the fields of the file by their Russian names |
+| top-level `ownerTasks` | `docs/state/owner-tasks.md`, without comments and the journal | `id`, `title`, `mark` (space Ждёт тебя, `~` В процессе, `x` Выполнена, `-` Снята; an unknown mark counts as open), `section`, `fields` |
 | `sizeCls` | commits `[T-NNN] ...` | док., S, M, L, XL, `—` |
 
 Three different questions, three different fields: ledger `status` (is it accepted), `result` (what the worker reported), `check` (what the independent review found). «Завершено исполнителем» is not «Принята».
+
+Links: `out/index.html#T-012`, `#REQ-003`, `#OWN-014` open the card of that task, request, or owner task.
 
 The page header shows the project name: the name of the project root folder (the one that holds `.agentflow/`).

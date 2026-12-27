@@ -30,7 +30,7 @@ STATE = os.path.join(TMP, "ai_statistics.state.json")   # what the last pass rea
 PC = platform.node()
 PROJECTS = os.path.join(STORE, f"projects.{PC}.json")
 PRICES = json.load(open(os.path.join(APP, "prices.json"), encoding="utf-8"))
-TASK = re.compile(r"\bT-(\d{3,})\b")
+TASK, REQ = re.compile(r"\bT-\d{3,}\b"), re.compile(r"\bREQ-\d{3,}\b")
 TYPES = ("inp", "cw5", "cw1h", "cr", "out")             # new input, cache write 5 min / 1 h, cache read, output
 W = dict(inp=1, cw5=1.25, cw1h=2, cr=.1, out=5)         # weighted tokens when the model has no price
 
@@ -104,8 +104,38 @@ def place(cwd, reg):
 
 
 # --- sessions
+def other(reg):
+    """an id of a registered project named from outside: my-project#T-150, my-project#REQ-003, D:\\...\\my-project\\docs\\tasks\\T-150-x.md,
+    my-project/docs/tasks/T-150-x.md. -> text -> ({"my-project#T-150"}, the text without them)"""
+    full = {r.replace("\\", "/").rstrip("/").lower(): k for k, r in reg.items()}
+    base = collections.Counter(os.path.basename(r) for r in full)
+    short = {os.path.basename(r): k for r, k in full.items() if base[os.path.basename(r)] == 1}   # two projects with the same folder name: only the whole path tells
+    full.update({f"/{r[0]}{r[2:]}": k for r, k in list(full.items()) if r[1:2] == ":"})             # /d/... of Git Bash
+    keys = {**short, **{k.lower(): k for k in reg}}
+    any_of = lambda d: "|".join(re.escape(x).replace("/", r"[\\/]+") for x in sorted(d, key=len, reverse=True)) or "$^"
+    p = re.compile(rf"(?:(?:(?<![\w.-])({any_of(full)})|(?<![\w\\/.-])({any_of(short)}))[\\/]+docs[\\/]+tasks[\\/]+(?:\.runtime[\\/]+)?|(?<![\w\\/.-])({any_of(keys)})#)((?:T|REQ)-\d{{3,}})\b", re.I)
+    key = lambda a, b, c: full[re.sub(r"[\\/]+", "/", a.lower())] if a else short[b.lower()] if b else keys[c.lower()]
+    return lambda text: ({f"{key(a, b, c)}#{i.upper()}" for a, b, c, i in p.findall(text)}, p.sub(" ", text))
+
+
+def strings(v):                             # the texts of a tool call, not its JSON: there "\n" before an id would be a letter
+    return v if isinstance(v, str) else "\n".join(map(strings, v.values() if isinstance(v, dict) else v)) if isinstance(v, (dict, list)) else ""
+
+
+def order(o):
+    """a user line -> the text of a new order of a person or of another session; "" when background work reports its end; None: a tool result, a skill, a summary"""
+    said = o["message"].get("content")
+    said = said if isinstance(said, str) else "\n".join(c.get("text", "") for c in said or [] if isinstance(c, dict) and c.get("type") == "text")
+    said = re.sub(r"(?s)<(system-reminder|local-command-\w+)>.*?</\1>", "", said).strip()
+    if said.startswith(("<task-notification>", "[SYSTEM NOTIFICATION")):
+        return ""
+    if not said or o.get("isCompactSummary") or said.startswith(("<command-name>", "[Request interrupted")):
+        return None
+    return said if not o.get("isMeta") or said.startswith("Another Claude session sent a message: <cross-session") else None
+
+
 def claude(f, reg):
-    calls, cwd = {}, None
+    calls, cwd, find, turn, given = {}, None, other(reg), set(), set()
     for l in open(f, encoding="utf-8", errors="replace"):
         if '"usage"' not in l and '"cwd"' not in l:
             continue
@@ -115,16 +145,21 @@ def claude(f, reg):
             continue
         cwd = cwd or o.get("cwd")
         m = o.get("message")
+        if o.get("type") == "user" and isinstance(m, dict) and (said := order(o)) is not None:
+            given = find(said)[0]           # what the order itself names; after a notice the agent is back at its own work
+            turn = given if said else turn  # and what the agent named since then
         if o.get("type") != "assistant" or not isinstance(m, dict) or not m.get("usage") or str(m.get("model")).startswith("<"):
             continue
         u, names = m["usage"], set()
         for c in m.get("content") or []:
             if isinstance(c, dict) and c.get("type") in ("text", "tool_use"):
-                names |= set(TASK.findall(c.get("text") or json.dumps(c.get("input"), ensure_ascii=False)))
+                far, text = find(c.get("text") or strings(c.get("input")))
+                turn = turn | far
+                names |= far | set(TASK.findall(text) or REQ.findall(text))
         h = (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0
         new = dict(inp=u.get("input_tokens") or 0, cw5=max(0, (u.get("cache_creation_input_tokens") or 0) - h), cw1h=h,
                    cr=u.get("cache_read_input_tokens") or 0, out=u.get("output_tokens") or 0)
-        r = calls.setdefault(m.get("id"), dict(ts=o["timestamp"], model=m["model"], tok=new, names=set()))
+        r = calls.setdefault(m.get("id"), dict(ts=o["timestamp"], model=m["model"], tok=new, names=set(), turn=turn, given=given))
         for k, v in new.items():            # one message is written on several lines with the same id
             r["tok"][k] = max(r["tok"][k], v)
         r["names"] |= names
@@ -158,12 +193,15 @@ def codex(f, reg):
 def rows(tool, sid, cwd, calls, reg):
     """calls -> rows: session x day x model x named tasks (x long prompt)"""
     project, own = place(cwd, reg)
+    # an agent works on a task of another project from the order or the call that names it to the next order. In a project with
+    # AgentFlow the rest is its own work: there only the calls that name nothing, after an order that names the task
+    calls = [dict(c, names=c["names"] or c.get("given", set()) if project in reg else c["names"] | c.get("turn", set())) for c in calls]
     agg, first = {}, None
     for c in sorted(calls, key=lambda x: x["ts"]):
         t = c["tok"]
         ctx = t["inp"] + t["cw5"] + t["cw1h"] + t["cr"]
         first = first or dict(ts=c["ts"], ctx=ctx)
-        k = (local(c["ts"]).strftime("%Y-%m-%d"), c["model"], "" if own else ",".join(sorted("T-" + n for n in c["names"])))
+        k = (local(c["ts"]).strftime("%Y-%m-%d"), c["model"], "" if own else ",".join(sorted(c["names"])))
         a = agg.setdefault(k + (("long",) if ctx > limit_of(c["model"]) else ()), dict(calls=0, **dict.fromkeys(TYPES, 0)))
         a["calls"] += 1
         for x in TYPES:
@@ -241,10 +279,14 @@ def ledger(root):
     path = os.path.join(root, "docs", "tasks", "tasks.md")
     if not os.path.exists(path):
         return led
+    cols = []
     for l in open(path, encoding="utf-8", errors="replace"):
-        c = [x.strip() for x in l.split("|")]
-        if len(c) > 9 and re.fullmatch(r"T-\d+", c[1]):
-            led[c[1]] = dict(title=c[2], role=c[4], status=c[6], notes=c[9], attempts=[], link=None, kind=None, risk=None)
+        c = [x.strip() for x in l.strip().strip("|").split("|")]
+        if c[0] == "ID":
+            cols = c
+        elif cols and re.fullmatch(r"T-\d+", c[0]):
+            r = dict(zip(cols, c))
+            led[c[0]] = dict({k.lower(): r.get(k, "") for k in ("Title", "Role", "Status", "Notes", "Origin")}, attempts=[], link=None, kind=None, risk=None)
     for t, r in led.items():
         m = re.search(r"->\s*(T-\d+)", r["notes"])
         r["link"] = m[1] if m and r["status"] == "rejected" else None
@@ -260,6 +302,24 @@ def ledger(root):
                 continue
             r["attempts"] = o if isinstance(o, list) else o.get("attempts", [])
     return led
+
+
+def requests(root):
+    """owner requests of a project (docs/tasks/owner-requests.md, AgentFlow 3.1.0): title, status, times of every round"""
+    out, path = {}, os.path.join(root, "docs", "tasks", "owner-requests.md")
+    text = open(path, encoding="utf-8-sig", errors="replace").read() if os.path.exists(path) else ""
+    for b in re.split(r"(?m)^(?=## REQ-\d+)", text)[1:]:
+        head = re.match(r"## (REQ-\d+)[ ·:—-]*(.*)", b)
+        rounds = []
+        for body in re.split(r"(?m)^### Круг \d+", b)[1:]:
+            at = lambda name: (re.search(rf"(?m)^- \*\*{name}:\*\* (\d{{4}}-\d\d-\d\d[ T]\d\d:\d\d\S*?),?(?:\s|$)", body) or [None, None])[1]
+            rounds.append([at("Получен"), at("Готов"), at("Отзыв") or at("Снят")])
+        out[head[1]] = dict(title=head[2].strip(), status=(re.search(r"(?m)^Status:\s*(\S+)", b) or [None, "open"])[1], rounds=rounds or [[None] * 3])
+    return out
+
+
+def origins(cell):                          # "REQ-003.2, REQ-005.1" -> [("REQ-003", 2), ("REQ-005", 1)]; "none - found in REQ-003" -> []
+    return [] if cell.startswith("none") else [(i, int(n or 1)) for i, n in re.findall(r"(REQ-\d+)(?:\.(\d+))?", cell)]
 
 
 def update_attempts(led, use):
@@ -298,18 +358,26 @@ def update_attempts(led, use):
 
 
 # --- cost of tasks
-def attribute(use, led, eq):
-    """exact: own session; named: a call that names tasks, split equally; shared: the rest, by the day's exact+named spend"""
+def attribute(use, led, req, eq):
+    """exact: own session; named: a call that names tasks or a request, split equally; shared: the rest, by the day's exact+named spend.
+    cost: (project, "T-007") or (project, "REQ-003.2", the round of that day) -> [exact, named, shared]; left: (project, day) -> not attributed"""
+    def target(p, day, name):
+        q, _, i = name.rpartition("#")
+        q = q or p
+        if i in led.get(q, {}):
+            return q, i
+        if i in req.get(q, {}) and (n := sum((r[0] or "")[:10] <= day for r in req[q][i]["rounds"])):   # named before the owner asked: an example, another REQ
+            return q, f"{i}.{n}"
     cost = collections.defaultdict(lambda: [0, 0, 0])
     days = collections.defaultdict(lambda: collections.defaultdict(float))
     parts, pool = [], collections.Counter()
     for r in use:
         e, p, known = eq(r), r["project"], led.get(r["project"], {})
-        names = [r["task"]] if r["task"] else [n for n in r["names"] if n in known]
+        names = [(p, r["task"])] if r["task"] else list(filter(None, {target(p, r["day"], n) for n in r["names"]}))
         kind = 0 if r["task"] else 1 if names else 2 if known else 4
-        for t in names:
-            cost[p, t][kind] += e / len(names)
-            days[p, r["day"]][t] += e / len(names)
+        for q, t in names:
+            cost[q, t][kind] += e / len(names)
+            days[q, r["day"]][t] += e / len(names)
         if kind == 2:
             pool[p, r["day"]] += e
         parts.append((r, kind, e))
@@ -330,15 +398,15 @@ def attribute(use, led, eq):
             m = out[k][2] * e / s if s else 0
             out[k][2] -= m
             out[k][3] += m
-    return cost, out
+    return cost, out, left
 
 
-def build(use, led, att):
-    use = [r for r in use.values()]
-    since = min((r["day"] for r in use if r["tool"] == "claude" and r["pc"] == PC), default="2000-01-01")
-    since = max(since, (dt.date.today() - dt.timedelta(days=60)).isoformat())
-    use = [r for r in use if r["day"] >= since]
-    data = dict(built=dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), since=since, pc=PC, prices={k: PRICES[k] for k in ("checked", "sources")}, units={})
+def build(use, led, att, req):
+    """-> data of the page. Tasks, requests, and medians: from the first day with full data; the days: the last 60"""
+    begin = min((r["day"] for r in use.values() if r["tool"] == "claude" and r["pc"] == PC), default="2000-01-01")
+    since = max(begin, (dt.date.today() - dt.timedelta(days=60)).isoformat())
+    use = [r for r in use.values() if r["day"] >= begin]
+    data = dict(built=dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), since=since, begin=begin, pc=PC, projects=list(led), prices={k: PRICES[k] for k in ("checked", "sources")}, units={})
     per = collections.defaultdict(lambda: dict(tok=0, usd=0, ctx=0))
     for r in use:
         for u, eq in UNITS.items():
@@ -348,11 +416,17 @@ def build(use, led, att):
     for a in sorted(att.values(), key=lambda a: a["n"]):
         by[a["project"], a["task"]].append(a)
     name = lambda a: a["ran"] or a["model"] or a["tool"] or "?"
-    data["tasks"] = tasks = [dict(p=p, id=t, title=r["title"], role=r["role"], status=r["status"], link=r["link"], kind=r["kind"],
+    data["tasks"] = tasks = [dict(p=p, id=t, title=r["title"], role=r["role"], status=r["status"], link=r["link"], kind=r["kind"], origin=r["origin"],
                                   att=[[name(a), a["status"], a["limit"], a["role"], a["cause"]] for a in by[p, t]],
                                   start=by[p, t][0]["start"][:10] if by[p, t] else "", blind=0) for p in led for t, r in led[p].items()]
+    data["requests"] = reqs = [dict(p=p, id=i, title=r["title"], status=r["status"], rounds=r["rounds"]) for p in req for i, r in req[p].items()]
+    share = collections.defaultdict(list)    # (project, "REQ-003.2") -> [(task, its part)]: a deploy of two requests is split between them
+    for t in tasks:
+        for i, n in (o := origins(t["origin"])):
+            share[t["p"], f"{i}.{n}"].append((t["id"], 1 / len(o)))
     for u, eq in UNITS.items():
-        cost, days = attribute(use, led, eq)
+        cost, days, left = attribute(use, led, req, eq)
+        days = {k: v for k, v in days.items() if k[0] >= since}
         dig = 0 if u == "tok" else 4
         med = collections.defaultdict(lambda: ([], []))
         for a in att.values():
@@ -362,12 +436,30 @@ def build(use, led, att):
         d = data["units"][u] = dict(
             days=[[*k, *(round(x, dig) for x in v)] for k, v in sorted(days.items())],
             tasks=[[round(x, dig) for x in cost[t["p"], t["id"]]] for t in tasks],
+            requests=[[[round(cost[q["p"], k][i] + sum(cost[q["p"], t][i] * w for t, w in share[q["p"], k]), dig) for i in range(3)]
+                       for k in (f"{q['id']}.{n}" for n in range(1, len(q["rounds"]) + 1))] for q in reqs],
             med=[[*k, len(a), round(statistics.median(a), dig), round(statistics.median(b))] for k, (a, b) in med.items()])
-        d["check"] = [round(sum(map(eq, use)), 2), round(sum(sum(x[4:]) for x in d["days"]), 2)]
+        # the requests of a project beside everything that was spent on it: requests, work without one, tasks with no record of one, not attributed
+        d["whole"] = whole = {q["p"]: [0, 0, 0, 0] for q in reqs}
+        known = {(q["p"], f"{q['id']}.{n}") for q in reqs for n in range(1, len(q["rounds"]) + 1)}
+        for (p, i), v in cost.items():
+            if p in whole and (p, i) in known:
+                whole[p][0] += sum(v)
+        for t in tasks:
+            if t["p"] in whole:
+                v, o = sum(cost[t["p"], t["id"]]), origins(t["origin"])
+                mine = sum((t["p"], f"{i}.{n}") in known for i, n in o) / len(o) if o else 0
+                whole[t["p"]][0] += v * mine
+                whole[t["p"]][1 if t["origin"].startswith("none") else 2] += v * (1 - mine)
+        for (p, _), v in left.items():
+            if p in whole:
+                whole[p][3] += v
+        whole.update({p: [round(x, dig) for x in v] for p, v in whole.items()})
+        d["check"] = [round(sum(eq(r) for r in use if r["day"] >= since), 2), round(sum(sum(x[4:]) for x in d["days"]), 2)]
     # coverage: a finished launch of 30 s or more must have a session with tokens
     cover, at = collections.defaultdict(lambda: [0, 0]), {(t["p"], t["id"]): t for t in tasks}
     for a in att.values():
-        if a["tool"] not in ("claude", "codex") or a["manual"] or not a["end"] or local(a["start"]).strftime("%Y-%m-%d") <= since:
+        if a["tool"] not in ("claude", "codex") or a["manual"] or not a["end"] or local(a["start"]).strftime("%Y-%m-%d") <= begin:
             continue
         if (local(a["end"]) - local(a["start"])).total_seconds() < 30:
             continue
@@ -411,9 +503,12 @@ def one_pass(full):
             got = list(ex.map(read_one, [(f, reg) for f in todo], chunksize=4))
     use = update_usage([r for _, rs in got for r in rs])
     led = {p: ledger(r) for p, r in reg.items()}
-    data = build(use, led, update_attempts(led, use.values()))
+    data = build(use, led, update_attempts(led, use.values()), {p: requests(r) for p, r in reg.items()})
+    write(os.path.join(STORE, f"requests.{PC}.jsonl"), "".join(json.dumps(dict(  # read by `ledger.py request show` of the project
+        root=reg[q["p"]], project=q["p"], id=q["id"], round=n + 1, status=q["status"], times=t, tok=data["units"]["tok"]["requests"][i][n],
+        usd=data["units"]["usd"]["requests"][i][n]), ensure_ascii=False) + "\n" for i, q in enumerate(data["requests"]) for n, t in enumerate(q["rounds"])))
     html = open(os.path.join(APP, "template.html"), encoding="utf-8").read()
-    write(os.path.join(OUT, "dashboard.html"), html.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
+    write(os.path.join(OUT, "dashboard.html"), html.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")))
     write(os.path.join(OUT, "version.js"), f'window.onVersion&&onVersion("{data["built"]}")')
     write(STATE, json.dumps(dict(basis=basis, files=now)))
     c = data["units"]

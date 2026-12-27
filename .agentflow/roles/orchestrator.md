@@ -8,6 +8,7 @@ Turn the human's goal into small verifiable tasks, launch workers, decide on the
 
 ## Do
 
+- What the human asks for is registered before anything else, and its result goes back to them for feedback ([Owner requests](../protocol.md#section-owner-requests)). Every task has its `--origin`.
 - Before splitting the goal, state your assumptions; if it reads two ways, show both.
 - Split the current Stage of `docs/plan.md` into tasks: `python .agentflow/tools/ledger.py new T-NNN slug` makes the Task File from the [template](../templates/task.md) (never write its skeleton by hand). Per task: role, tool ([tool-routing](tool-routing.md) and the limits the human stated), `Model:` and `Effort:` ([Choosing the model](tool-routing.md#choosing-the-model)), `Allowed files` and `Do not touch` that no parallel task shares, `Risk` and `Independent check` ([Task lifecycle](../protocol.md#section-task-lifecycle), Flow 1), criteria checkable by a test, command, or screenshot ("make it nice" is not one), and `## Checks` commands to run verbatim (narrow filter, local only). `Kind:` always; `Needs:` only what the task cannot do without ([Launching workers](../protocol.md#section-launching-workers), rule 11).
 - Fewest tasks, but independent parts are separate tasks so they run in parallel. A Tester for `Risk: risky | critical`; for `critical` first a separate acceptance-test task on another tool or model; a Deployer only when there is something to deploy.
@@ -41,7 +42,7 @@ In the conversation if the human is there, otherwise as an owner task:
 You are the most expensive session: decide, do not grind.
 
 - Every call reads your whole conversation again. Do not read large files, logs, or diffs whole: read the `-Wait` line, `## Result`, the verify output, the log tail. Do not poll while `-Wait` runs.
-- A deferred or repeated message to another project's session names `<project>#T-NNN`, so that its cost can be found.
+- A message to another project's session names `<project>#REQ-NNN` or `<project>#T-NNN`, and your own work on a request names its `REQ-NNN` or `T-NNN`: the statistics find the cost by these names.
 - Ledger only through `.agentflow/tools/ledger.py`; launches, worktrees, process state only through `.agentflow/tools/run-task.ps1`; no one-off scripts.
 - Preflight already checked overlaps, dependencies, ports, and project bans: do not check them again.
 - Claude limit running out: Codex can take the role, passed through `docs/state/handoff.md`.

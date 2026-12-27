@@ -2,6 +2,18 @@
 
 What changed in each AgentFlow version. Why it changed: the template's `docs/state/decisions.md` (before 3.0.0: `state/decisions.md`). The version of an installed project: `AgentFlow version:` in its `AGENTS.md`. Entries before 3.0.0 name the 2.x paths of their time.
 
+## 3.1.0 - 2026-12-27
+
+Owner requests: from the human's words to their feedback, with time and cost.
+
+- `docs/tasks/owner-requests.md` (Russian): each thing the human asks for is `REQ-NNN` with their words verbatim. Delivered = `ready`; the human answers what is good, what to add, what to remove, in chat or in the file. Nothing to add or remove, said in words, closes it; anything else starts the next round of the same request, and what the human liked is kept for it. No answer is not consent and holds nothing. Written by `ledger.py request add | ready | feedback | reopen | withdraw | show`; `ready` is refused while a task is open or without a done one, feedback that the tool cannot sort is refused and printed, never dropped. `reopen`: a defect the agents found before the human answered.
+- Ledger column `Origin` (last): `REQ-003.2` (request and round; several for a shared deploy) or `none - <reason>`. `ledger.py add` refuses a task without it once the register exists; a Tester, a Deployer, and a successor inherit it. Developer work on a request that is `ready` or closed is refused. An origin given later does not change `Updated`.
+- Dashboard: block «Ждут тебя» with requests that wait for feedback and open owner tasks; cards of a request by round and of an owner task; filter «Запрос»; «Поставил» is read from `Origin`, an estimate only for older tasks. A task "waits for the owner" when its notes name an open `OWN-###` (before: only the word «владелец»), and no longer when that owner task is closed. Links to a task, request, or owner task; on a phone what waits for the human comes first.
+- Statistics: tab «Запросы» with state, rounds, tasks, time to readiness, and cost per request, "exactly, at least" and "with distribution"; work without a request apart, and a line that adds up to the whole project. Agents of other projects are counted from the order or the call that names `<project>#REQ-NNN`, `<project>#T-NNN`, or a Task File of the project, to the next order; Claude Code sessions only. `ledger.py request show REQ-NNN` prints the cost.
+- Template checks: `dev/test_requests.py`.
+
+Update from 3.0.1: replace `.agentflow/`, create `docs/tasks/owner-requests.md` from the template, register the wishes that are still open, set `--origin` for open tasks. The ledger gains the column by itself. Copy `stats/app/` over the installed statistics.
+
 ## 3.0.1 - 2026-12-27
 
 Fixes from the field: four projects on 3.0.0. Most lost time came from usage limits, formal returns, Task File mistakes found too late, and workers started with the human's whole setup.

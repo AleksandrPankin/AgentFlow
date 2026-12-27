@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Собирает .agentflow/dashboard/out/index.html и out/graph.html из docs/tasks/tasks.md, docs/tasks/T-*.md и истории git.
+"""Собирает .agentflow/dashboard/out/index.html и out/graph.html из docs/tasks/ (реестр, Task Files, запросы владельца), docs/state/owner-tasks.md и истории git.
 
 Запуск из любого места: python .agentflow/dashboard/build.py
 Проект только читает; пишет только .agentflow/dashboard/out/ (в .gitignore). Какие поля отдаёт скрипт страницам: .agentflow/dashboard/README.md.
@@ -16,6 +16,9 @@ for _s in (sys.stdout, sys.stderr):  # вывод всегда UTF-8: при з�
         pass
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "tools"))
+import owner_requests  # noqa: E402  разбор docs/tasks/owner-requests.md - один на все программы
+
 ROOT = HERE.parent.parent  # корень проекта: .agentflow/dashboard/ -> проект
 OUT = HERE / "out"
 TASKS = ROOT / "docs" / "tasks"
@@ -84,6 +87,33 @@ def short(s, n):
 
 def parse_deps(s):
     return sorted(set(re.findall(r"T-\d{3,}", s)))
+
+
+def owner_tasks():
+    """docs/state/owner-tasks.md -> [{id, title, mark (" " открыта, "~" в процессе, "x" выполнена, "-" снята), section, fields}]; примеры в комментариях и журнал ответов не читаются"""
+    p = ROOT / "docs" / "state" / "owner-tasks.md"
+    text = re.sub(r"<!--.*?-->", "", p.read_text(encoding="utf-8-sig"), flags=re.S) if p.exists() else ""
+    out, sec, cur, name = [], "", None, None
+    for l in text.splitlines():
+        if m := re.match(r"##\s+(.+?)\s*$", l):
+            sec, cur = m[1], None
+        elif sec.startswith("Журнал"):
+            continue
+        elif m := re.match(r"\s*[-*]\s+\[(.?)\]\s+(?:\*\*)?(OWN-\d+)\b[ ·:.—-]*(.*)$", l):
+            title, _, rest = m[3].partition("**")
+            cur = {"id": m[2], "title": title.strip(" .") or m[2], "mark": m[1].lower() if m[1] in tuple("~xX-") else " ", "section": sec, "fields": {}}
+            out.append(cur)
+            name = "Сделать"
+            if rest.strip():
+                cur["fields"][name] = rest.strip()
+        elif cur and (m := re.match(r"\s+[-*]\s+\*\*([^*:]+):?\*\*:?\s*(.*)$", l)):
+            name = m[1].strip()
+            cur["fields"][name] = "\n".join(x for x in (cur["fields"].get(name), m[2].strip()) if x)
+        elif cur and l.strip() and l[0] in " \t":  # продолжение предыдущей строки
+            cur["fields"][name] = (cur["fields"].get(name, "") + "\n" + l.strip()).strip()
+        elif l.strip():
+            cur = None
+    return out
 
 
 def norm_status(raw):
@@ -197,8 +227,12 @@ OWN_RE = re.compile(
 
 
 def origins(tasks, goal_text):
-    """Кто поставил задачу — оценка по тексту: тестер/деплоер (ссылка на их отчёт) > владелец (его замечание) > оркестратор."""
+    """Кто поставил задачу: столбец Origin реестра (точно); пустой - оценка по тексту: тестер/деплоер (ссылка на их отчёт) > владелец (его замечание) > оркестратор."""
     for t in tasks.values():
+        if t["originRaw"]:
+            t["origin"] = "Владелец" if t["reqs"] else "Оркестратор"
+            t["originWhy"] = ", ".join(f"{i}, круг {n}" for i, n in t["reqs"]) or "без запроса: " + re.sub(r"^none\s*-\s*", "", t["originRaw"])
+            continue
         txt = t["title"] + " " + t["notes"]
         why = None
         if t["role"] != "Тестер":
@@ -213,7 +247,7 @@ def origins(tasks, goal_text):
                 t["origin"], why = "Владелец", "«" + m.group(0).strip() + "»"
         if why is None:
             t["origin"], why = "Оркестратор", "по умолчанию: Task File пишет оркестратор"
-        t["originWhy"] = why
+        t["originWhy"] = why + " (оценка)"
 
 
 SKIP_RE = re.compile(r"package-lock\.json|\.lock$|\.lockb$|\.(png|jpe?g|gif|webp|svg|ico|mp4|webm|pdf|woff2?|zip)$", re.I)  # lock-файлы и бинарные ресурсы не считаем
@@ -321,6 +355,7 @@ def main():
             "ind": ind, "verdict": field(res, "Verdict").lower().split()[0] if field(res, "Verdict") else "",
             "deps": parse_deps(r.get("Depends on", "")), "commit": r.get("Commit / artifact", ""),
             "notes": r.get("Notes", ""), "file": rel,
+            "originRaw": r.get("Origin", ""), "reqs": owner_requests.origins(r.get("Origin", "")), "own": sorted(set(re.findall(r"\bOWN-\d+\b", r.get("Notes", "")))),
             "created": created or (upd[:10] if upd else ""),
             "updated": upd[:10] or (last.get(rel, "")[:10]),
             "goal": short(section(body, "Goal"), 900),
@@ -334,6 +369,8 @@ def main():
         goalText[tid] = body.split("## Result")[0][:2500]
         tasks[tid] = t
 
+    own = owner_tasks()
+    closed = {o["id"] for o in own if o["mark"] in "x-"}
     # кто проверил: tester-задача ссылается на проверяемую первой T-NNN в заголовке
     verdicts = {}
     for t in tasks.values():
@@ -356,7 +393,8 @@ def main():
         else: t["check"] = "Не задано (старая задача)"
         t["blockedBy"] = [d for d in t["deps"] if d in tasks and not tasks[d]["final"] and tasks[d]["status"] != "Принята"]
         t["blocks"] = []
-        t["waitsOwner"] = (not t["final"]) and bool(re.search(r"владел|owner", t["notes"], re.I)) and t["status"] in ("Заблокирована", "В очереди", "На приёмке")
+        waits = bool(set(t["own"]) - closed) if t["own"] else bool(re.search(r"владел|owner", t["notes"], re.I))
+        t["waitsOwner"] = waits and t["status"] in ("Заблокирована", "В очереди", "На приёмке")
     for t in tasks.values():
         for d in t["deps"]:
             if d in tasks:
@@ -390,8 +428,8 @@ def main():
         t["sizeCls"] = size_class(t["size"])
         t["sizeN"] = (t["size"]["codeAdd"] + t["size"]["codeDel"]) if t["size"] else 0
     graph = {"project": PROJECT, "generated": datetime.now().strftime("%Y-%m-%d %H:%M"), "now": datetime.now().astimezone().isoformat(timespec="seconds"),
-             "tasks": list(tasks.values()), "edges": dep_edges + succ + check_edges(tasks), "commits": commits, "pings": pings}
-    payload = json.dumps(graph, ensure_ascii=False).replace("</", "<\\/")  # обе страницы получают одни и те же данные
+             "tasks": list(tasks.values()), "ownerTasks": own, "requests": [{k: v for k, v in r.items() if k != "raw"} for r in owner_requests.read(ROOT, "replace")], "edges": dep_edges + succ + check_edges(tasks), "commits": commits, "pings": pings}
+    payload = json.dumps(graph, ensure_ascii=False).replace("<", "\\u003c")  # обе страницы получают одни и те же данные
     OUT.mkdir(exist_ok=True)
     for tpl_name, out_name in (("graph_template.html", "graph.html"), ("template.html", "index.html")):
         page = render(tpl_name).replace("__PROJECT__", PROJECT).replace("__DATA__", payload)

@@ -18,6 +18,7 @@ This file is the single source of truth. Entry points (`AGENTS.md`, `CLAUDE.md`,
 - Tool Routing - [.agentflow/roles/tool-routing.md](roles/tool-routing.md): which tool takes which task; read by the Orchestrator only.
 - Project rules - the project's own rules: `docs/engineering-rules.md` or `AGENTS.md` outside the AgentFlow block; never overwritten by a template update. They name the `<worktrees>` folder and the `Full test command:` (or `none - <reason>`), and may hold `## Preflight`, `## Tool routing` (the owner's model limits), and `## Deploy`.
 - Owner task - `OWN-###` in `docs/state/owner-tasks.md`: an action or decision only the human can give; the work goes on around it except for the blocking list ([Owner tasks](#section-owner-tasks)).
+- Owner request - `REQ-###` in `docs/tasks/owner-requests.md`: what the human asked for, in their words, with their feedback on what was delivered. A round = one delivery of it: from the words to the feedback. A request comes from the human; an owner task goes to the human ([Owner requests](#section-owner-requests)).
 - Product definition - the product's own documents in `docs/product/` (Vision, Brief, PRD, Architecture, ADRs, readiness review); active when `docs/product/00_INDEX.md` exists ([Product definition](#section-product-definition)). Spec item - one ID block in it (`FR-012`, `AC-012`, `ADR-006`); a Task File names its items in `Spec:`. Product gate - G0-G5, a readiness check of one slice (a Stage) run by agents, with the human's word coming later through an owner task; not a `gate.py` check.
 - Review isolation - a Tester cannot change the Developer artifact it checks: it works in a disposable checkout of the `Verifies` commit, and after the attempt the launcher checks that the checked branch, worktree, and Task File did not change. Codex enforces it with a sandbox; for Claude only that end check guards it.
 
@@ -32,11 +33,12 @@ Two folders. `.agentflow/` is the AgentFlow machine, the same in every project: 
 - `docs/state/decisions.md` - important decisions: why, and what was rejected.
 - `docs/tasks/tasks.md` - Task Ledger, edited only with `python .agentflow/tools/ledger.py`.
 - `docs/state/owner-tasks.md` - owner tasks and the journal of the human's answers (human-facing).
+- `docs/tasks/owner-requests.md` - owner requests, their rounds, and the human's feedback (human-facing), written only with `python .agentflow/tools/ledger.py request`; the human may fill in the three feedback lines.
 - `docs/plan.md` - roadmap: stages with Exit criteria and state.
 - `docs/product/` - Product definition (human-facing); `decisions/ADR-###.md` in it hold technical decisions of the product, `docs/state/decisions.md` decisions about process and plan; neither copies the other.
 - `docs/runbook/` - verified steps only ([Updating the runbook](#section-updating-the-runbook)); `docs/runbook/screenshots/` - images linked from it.
 - `docs/tasks/T-NNN-slug.md` - Task Files, from `.agentflow/templates/task.md`.
-- `.agentflow/tools/` - launcher `run-task.ps1`, gates `gate.py`, ledger `ledger.py`; `.agentflow/dashboard/` - the human's read-only view; `.agentflow/templates/` - skeletons copied into `docs/` once; `.agentflow/guide/` - explanations for the human (Russian).
+- `.agentflow/tools/` - launcher `run-task.ps1`, gates `gate.py`, ledger and owner requests `ledger.py`; `.agentflow/dashboard/` - the human's read-only view; `.agentflow/templates/` - skeletons copied into `docs/` once; `.agentflow/guide/` - explanations for the human (Russian).
 
 ### Planning levels
 
@@ -63,7 +65,7 @@ Rule order: this file > Project rules (including nested `AGENTS.md`) > role file
 - Never write passwords, tokens, keys, recovery codes, cookies, or other secrets to Markdown.
 - Do not invent screenshots or files; link a screenshot only if it exists in `docs/runbook/screenshots/`.
 - Do not repeat failed attempts listed in `docs/state/known-issues.md`.
-- Talk to the human in Russian unless Project rules name another language: an optional `Status: <LABEL>` line, then a short explanation that adds information; do not repeat the status in words or quote this file unless asked. Machine-facing files (rules, roles, Task Files, memory) stay in English; human-facing files (`docs/product/`, `docs/state/owner-tasks.md`, `.agentflow/guide/GUIDE.md`, the dashboard) are Russian, with IDs, statuses, and field names in Latin. A human explanation is written from the rules when needed, never stored as a second copy; the one exception is `.agentflow/guide/product-*.md`, which explain [Product definition](#section-product-definition) and change in the same commit as it.
+- Talk to the human in Russian unless Project rules name another language: an optional `Status: <LABEL>` line, then a short explanation that adds information; do not repeat the status in words or quote this file unless asked. Machine-facing files (rules, roles, Task Files, memory) stay in English; human-facing files (`docs/product/`, `docs/state/owner-tasks.md`, `docs/tasks/owner-requests.md`, `.agentflow/guide/GUIDE.md`, the dashboard) are Russian, with IDs, statuses, and field names in Latin. A human explanation is written from the rules when needed, never stored as a second copy; the one exception is `.agentflow/guide/product-*.md`, which explain [Product definition](#section-product-definition) and change in the same commit as it.
 
 ## Section: Roles and memory ownership
 
@@ -72,7 +74,7 @@ Single Mode: you follow every section yourself, including writing Canonical Memo
 | | Orchestrator | Developer | Tester | Deployer |
 |---|---|---|---|---|
 | Write Canonical Memory and Task Files | only writer | own `## Result` | own `## Result` | own `## Result` |
-| Write `docs/product/`, owner tasks | only writer (the human ticks owner tasks) | no | no | no |
+| Write `docs/product/`, owner tasks, owner requests | only writer (the human ticks owner tasks and writes feedback) | no | no | no |
 | Change product code | no | within `Allowed files` | no | no |
 | Commit | memory and `docs/tasks/` | one per task | no | no |
 | Merge | after acceptance | no | no | no |
@@ -102,7 +104,7 @@ Developer: branches and commits. Orchestrator: merges and cleanup. Tester and De
 
 For Single Mode and the Orchestrator.
 
-1. Read this file, then `docs/state/handoff.md`, `docs/plan.md`, `docs/state/current-step.md`, `docs/tasks/tasks.md` if it has open tasks, the open tasks of `docs/state/owner-tasks.md` (not its journal), and `docs/product/00_INDEX.md` if it exists.
+1. Read this file, then `docs/state/handoff.md`, `docs/plan.md`, `docs/state/current-step.md`, `docs/tasks/tasks.md` if it has open tasks, the open tasks of `docs/state/owner-tasks.md` (not its journal), the owner requests (`python .agentflow/tools/ledger.py request show`: feedback the human wrote into the file is recorded first), and `docs/product/00_INDEX.md` if it exists.
 2. Inspect the referenced files you need before asking.
 3. Summarize: goal, state, open tasks, next step, blockers, files likely to change.
 4. Do not repeat failed attempts from `docs/state/known-issues.md`; do not invent missing context; ask only what the files cannot answer.
@@ -131,6 +133,18 @@ The human is the final word, not a dispatcher or a bottleneck. What only the hum
 3. **Blocking list.** Agents wait for the human only here, and only the affected work: an action only the human can do (key, token, account, login, payment); a production deploy without a yes that covers it ([Launching workers](#section-launching-workers), rule 3); a server change (new service, port, proxy or firewall rule, DB role or grant, secret, volume, domain); money beyond the project budget; new external access or personal data; an irreversible action without rollback; a feature outside the agreed MVP (it waits and is not built meanwhile). Anything else: go on with the recommended option, mark it as proposed, and ask in an owner task. Silence is not consent: an unanswered recommendation stays proposed.
 4. Journal at the end of the file: date, question or task, answer, channel (`file`: the human wrote it; `chat`: moved by the Orchestrator, quoted verbatim), where it landed. It is the only record of the human's answers on the product; an answer that changes how the project works also gets a `docs/state/decisions.md` entry citing the journal date. Search the journal before asking the human anything.
 
+## Section: Owner requests
+
+Every piece of work can be traced to the words that asked for it, and its cost and time to those words. Active when `docs/tasks/owner-requests.md` exists (install and update create it).
+
+1. **Register first.** What the human wants done, changed, or found out becomes a request before its first task: `python .agentflow/tools/ledger.py request add --title "<short, Russian>" --quote "<their words, verbatim>"`, for other than a wish `--kind problem | question`, long text `--file <path>`. One result that the human can judge = one request; three wishes in one message = three requests. Not a request: an answer to your question, an order about work that runs ("commit", "go on"), a question you answer at once. A secret in the words is replaced by `<secret>`.
+2. **Origin.** Every new task names its request, `ledger.py add T-NNN ... --origin REQ-003`; the tool adds the round (`REQ-003.2`). Work that nobody asked for (a defect found by the way, a broken CI): `--origin "none - <reason>"`, with the task that found it. A Tester, a Deployer, and the successor of a rejected task get the origin of the task they check, deliver (`--depends`), or replace.
+3. **Ready.** When its tasks are final and the human can see the result where they use it: `ledger.py request ready REQ-003 --done "<what was done>" --check "<how to see it>"`, in Russian. In the same message to the human: what they asked, what was done, how to see it; ask what is good, what to add, what to remove. Never ask whether it arrived. Answered or done without a task: `--no-tasks "<why>"`. While the human judges, only a check or a deploy starts on it; a defect that you or a Tester find: `request reopen REQ-003 --reason "<defect>"` (the round goes on), and tell the human.
+4. **Feedback**, in chat or in the three lines of the file: `ledger.py request feedback REQ-003 --quote "<their words>"` with `--good`, `--add`, `--remove`, each repeated per point; without options it reads the file. Nothing to add or remove, said in words: `confirmed` (from the file: both «Добавить» and «Убрать» say so; accepted as a whole in chat: `--good "всё"`). The tool refuses what it cannot sort and prints it: sort it with the options, or ask. Anything else: the same request goes on as the next round, with its cost and time. Points under `Сохранить` are what the human liked: each one that the new work can break becomes an Acceptance criterion of its task. Words that come before `ready` join the running round.
+5. No answer is not consent, and nothing waits for it: the request stays `ready`, the other work goes on.
+6. The human drops it: `request withdraw REQ-003 --quote "<their words>"`; a duplicate: `--same-as REQ-NNN`. A wish after `confirmed` is a new request.
+7. Work of another project's session counts in the request when the message to it names `<project>#REQ-NNN` or `<project>#T-NNN`. `request show REQ-003` prints the cost when the computer has the statistics (`AGENTFLOW_STATS`); it counts such work in Claude Code sessions, not in Codex ones. `request show` also names a damaged record and words of the human outside the three lines.
+
 ## Section: Product definition
 
 Active when `docs/product/00_INDEX.md` exists; otherwise skip this section. The same rules for the human, in Russian: `.agentflow/guide/product-*.md`; agents read those only when asked.
@@ -141,7 +155,7 @@ Active when `docs/product/00_INDEX.md` exists; otherwise skip this section. The 
 4. Spec status: `DRAFT`; `PROPOSED` once the agent check passed and an owner task asks for the human's word - implementable; `APPROVED (OWN-###)` only from the human's answer in the owner journal, naming that owner task, done - implementable; `STALE` when an upstream item changed - not implementable until re-checked (`PROPOSED`) or kept by the human (`APPROVED`); `SUPERSEDED` when replaced.
 5. Gates. Slice = one Stage of `docs/plan.md`. G0-G3: the Orchestrator checks the readiness lists of `01`-`04` for the slice, runs `python .agentflow/tools/gate.py spec` (no errors), writes `09_REVIEW.md`, sets the slice's items `PROPOSED`, opens one owner task "review the slice" and goes on. G4: `gate.py verify` per task and `gate.py stage N`. G5: an owner task to check the slice in live use against `B07` and `V03`. The human's word never holds a Stage open; a "not OK" becomes changed items and new tasks. Each gate goes into the register in `00_INDEX.md`, and only there.
 6. Tasks come only from implementable items. A developer task names them: `Spec: FR-012, AC-012, ADR-006`, or `Spec: none - <reason>` (chore, tooling), or `Spec: spike - <Q-ID>` (research before G3: the result goes to an ADR, the spike code is not merged). `Read first` lists `docs/product/<file> - <IDs>`. Task `Acceptance criteria` cite the AC they refine (`AC-012: ...`) and add no new obligation. Preflight checks this ([Launching workers](#section-launching-workers), rule 9).
-7. Change Impact, when an implementable item changes: write what and why, bump `version`; find dependents with `git grep -n "<ID>" docs/product docs/tasks docs/state`; mark dependent items `STALE`; set open tasks that name them `blocked` with `Notes: spec changed <ID>`; leave `done` tasks, a needed rework is a new task; a change of meaning, scope, or anything on the blocking list is an owner task.
+7. Change Impact, when an implementable item changes: write what and why (with the `REQ-###` that asked for it), bump `version`; find dependents with `git grep -n "<ID>" docs/product docs/tasks docs/state`; mark dependent items `STALE`; set open tasks that name them `blocked` with `Notes: spec changed <ID>`; leave `done` tasks, a needed rework is a new task; a change of meaning, scope, or anything on the blocking list is an owner task.
 8. Reading: the Orchestrator reads `00_INDEX.md` and the sections it needs by ID, never all documents by default; workers read only their `Read first` sections; `09_REVIEW.md` and the guide are for the human.
 
 ## Section: Task lifecycle
@@ -159,12 +173,13 @@ Each family has one owner, and within a family a label means one thing only; a w
 | Stage state | `docs/plan.md`; Orchestrator | `planned`, `current`, `closed` |
 | Spec status | `docs/product/` item `Статус:` (Vision, Brief: front matter); Orchestrator | `DRAFT`, `PROPOSED`, `APPROVED` (only from the owner journal), `STALE`, `SUPERSEDED` ([Product definition](#section-product-definition)) |
 | Owner task | `docs/state/owner-tasks.md`; Orchestrator, the human ticks | `[ ]` open, `[~]` in progress, `[x]` done, `[-]` withdrawn |
+| Owner request | `docs/tasks/owner-requests.md`, `Status:`; Orchestrator via `ledger.py request` | `open` (asked, or a new round), `ready` (delivered, waits for the human's feedback), `confirmed`, `withdrawn` |
 
 `.agentflow/tools/ledger.py` enforces the transitions: `ready` -> `in progress` / `blocked` / `cancelled`; `in progress` -> `review` / `blocked` / `rejected` / `cancelled`; `review` -> `done` / `rejected` / `in progress` / `blocked`; `blocked` -> `ready` / `in progress` / `review` / `cancelled`. `done`, `rejected`, `cancelled` are final. Task IDs are never reused.
 
 ### Flow
 
-1. The Orchestrator writes the Task File (with Product definition: `Spec:`) and adds the ledger row (`ready`). A developer task gets `Risk:` by what its failure would cost; this is the one risk scale (unsure: the higher level):
+1. The Orchestrator writes the Task File (with Product definition: `Spec:`) and adds the ledger row (`ready`, with its `--origin`: [Owner requests](#section-owner-requests)). A developer task gets `Risk:` by what its failure would cost; this is the one risk scale (unsure: the higher level):
    - `critical`: a failure loses or exposes money, access, or data (payments, auth and permissions, secrets, personal data, deleting or migrating data, writes to external systems), or cannot be undone. A separate developer task on another tool or model writes the acceptance test first; this task names it in `Acceptance test:` and its files in `Do not touch`.
    - `risky`: a failure is visible to users or silent (interface, shared config, deploy scripts, concurrency, probabilistic output such as routing or extraction).
    - `low`: anything else; a failure shows at once and is easy to undo.
@@ -300,7 +315,7 @@ Who: Single Mode or the Orchestrator, after meaningful work or before ending a l
 5. `docs/state/known-issues.md`: a dead end, error, false lead, or constraint.
 6. `docs/plan.md` if the roadmap changed.
 7. Accepted `Proposed memory updates` go into these files; a rejected one gets a line with the reason in the session log.
-8. `docs/state/owner-tasks.md`: new owner tasks, closed ones, and a journal row for every answer the human gave in chat.
+8. `docs/state/owner-tasks.md`: new owner tasks, closed ones, and a journal row for every answer the human gave in chat. Owner requests: every wish of the session is registered, every feedback recorded.
 
 ## Section: Handoff (short transfer note)
 
@@ -323,9 +338,9 @@ End of session (Single Mode or Orchestrator): Updating the runbook (if a verifie
 
 ## Section: Dashboard
 
-For the human, not for agents: a read-only view of the ledger, Task Files, and git history. `python .agentflow/dashboard/build.py` writes `.agentflow/dashboard/out/index.html` (task table, filters, task card) and `out/graph.html` (Gantt, Kanban by status, timeline, links). Any session or the human may run it; it changes nothing outside `.agentflow/dashboard/out/`. Its interface is in Russian (human-facing).
+For the human, not for agents: a read-only view of the ledger, Task Files, owner requests, owner tasks, and git history. `python .agentflow/dashboard/build.py` writes `.agentflow/dashboard/out/index.html` (what waits for the human, task table, filters, cards) and `out/graph.html` (Gantt, Kanban by status, timeline, links). Any session or the human may run it; it changes nothing outside `.agentflow/dashboard/out/`. Its interface is in Russian (human-facing).
 
-1. It is rebuilt on demand only (the Refresh button of `python .agentflow/dashboard/serve.py`, `python .agentflow/dashboard/build.py`, or the human's request), never after every ledger change: it can lag, and that is accepted. It shows what the files say and invents nothing. Statuses, roles, and outcomes are this protocol's states under Russian labels; the ledger `Status`, the worker's `Outcome`, and the tester's `Verdict` stay three separate fields. A field it cannot read is empty or "Not set", never a guess; a value it estimates (who set the task) is labeled as an estimate.
+1. It is rebuilt on demand only (the Refresh button of `python .agentflow/dashboard/serve.py`, `python .agentflow/dashboard/build.py`, or the human's request), never after every ledger change: it can lag, and that is accepted. It shows what the files say and invents nothing. Statuses, roles, and outcomes are this protocol's states under Russian labels; the ledger `Status`, the worker's `Outcome`, and the tester's `Verdict` stay three separate fields. A field it cannot read is empty or "Not set", never a guess; a value it estimates (who set a task that has no `Origin`) is labeled as an estimate.
 2. `.agentflow/dashboard/` is template-owned: change it only to fix the template or on the human's request. Rules for changing it: `.agentflow/dashboard/UI-RULES.md`; before a noticeable change `python .agentflow/dashboard/snapshot.py save "<what>"`, roll back with `restore vN`. `.agentflow/dashboard/out/` and `.agentflow/dashboard/versions/` are local and git-ignored.
 3. Changing a state or field name in this protocol means updating the data contract in `.agentflow/dashboard/README.md` and `.agentflow/dashboard/build.py` in the same commit.
 4. The Orchestrator does not read the dashboard to decide: the ledger and `gate.py verify` are the evidence.

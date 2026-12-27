@@ -100,6 +100,7 @@ Missing files only; never overwrite one that exists.
 | `docs/state/owner-tasks.md` | `.agentflow/templates/owner-tasks.md`, plus one task per open question |
 | `docs/plan.md` | Stages with `Status` (`closed`, `current`, `planned`) and Exit criteria |
 | `docs/tasks/tasks.md` | `python .agentflow/tools/ledger.py show` creates it |
+| `docs/tasks/owner-requests.md` | `.agentflow/templates/owner-requests.md`, on an update to 3.1.0 or later too. Then register the wishes that are still open, with the human's words and date from the chat, plan, or notes (`ledger.py request add ... --at`); from then on every new task needs `--origin` |
 | `docs/product/` | only when the human wants a Product definition and the project has none: `.agentflow/templates/product/` `00`-`04`, `09`; fill `00_INDEX.md`, the rest stays `DRAFT` for the gate work |
 | `docs/runbook/clean-instruction.md` | verified steps only; none: a skeleton and one owner task |
 
@@ -116,7 +117,7 @@ Read only.
 1. Placeholders in what you wrote: `[вписать]`, `YYYY-MM-DD`, `T-NNN-slug`, `<...>` in `docs/state/`, `docs/plan.md`, filled product files. Each hit: a fact or an owner task.
 2. No AgentFlow file left at a 2.x path (table in 4.3).
 3. No old path in text the agents read: `grep -rn "docs/ai-handoff-protocol\|state/tasks.md\|tools/run-task\|python tools/" AGENTS.md CLAUDE.md docs/engineering-rules.md` and open Task Files.
-4. On an update: `python .agentflow/tools/gate.py preflight T-NNN` for each task that is not closed. It names the header fields the new version needs (from 3.0.1: `Kind:` for developer tasks, `Rollback:` for deployer tasks); add them.
+4. On an update: `python .agentflow/tools/gate.py preflight T-NNN` for each task that is not closed. It names the header fields the new version needs (from 3.0.1: `Kind:` for developer tasks, `Rollback:` for deployer tasks); add them. From 3.1.0: `python .agentflow/tools/ledger.py set T-NNN --origin REQ-NNN` (or `"none - <reason>"`) for each of them; closed tasks stay without.
 5. Tools: `python .agentflow/tools/ledger.py show`; with a Product definition `python .agentflow/tools/gate.py spec`; `.agentflow\tools\run-task.ps1 -Status`.
 6. `git status --short`, `git diff -M --stat` (moves show as renames), and the full diff of `AGENTS.md`, `CLAUDE.md`, `.gitignore`, and of every moved file that changed beyond the move. Every changed line outside AgentFlow's parts is a move or a listed format fix.
 

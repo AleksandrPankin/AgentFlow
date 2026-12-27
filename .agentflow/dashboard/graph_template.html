@@ -219,7 +219,7 @@ details.hint2 summary{cursor:pointer;color:var(--mut);font-size:12px}
         <div><h2>По этапам</h2><div style="overflow-x:auto"><table id="tStage"></table></div></div>
         <div><h2>По агентам</h2><div style="overflow-x:auto"><table id="tTool"></table></div></div>
         <div><h2>Роль × агент (принято / всего)</h2><div style="overflow-x:auto"><table id="tMatrix"></table></div><div class="note">Роль — что делала задача (разработка, проверка, выкладка). Агент — кто исполнял. Если агент в реестре не записан, задача идёт в колонку «Не указан».</div></div>
-        <div><h2>По постановщикам</h2><div style="overflow-x:auto"><table id="tOrigin"></table></div><div class="note">Постановщик — оценка по тексту реестра и Task File: «замечание владельца» → владелец; ссылка на отчёт тестера или деплоера → они; остальное — оркестратор (он пишет все Task File). Основание видно в карточке задачи.</div></div>
+        <div><h2>По постановщикам</h2><div style="overflow-x:auto"><table id="tOrigin"></table></div><div class="note">Постановщик — из колонки Origin реестра: запрос REQ → владелец, «none» → оркестратор. У задач без Origin (до AgentFlow 3.1.0) — оценка по тексту: «замечание владельца» → владелец; ссылка на отчёт тестера или деплоера → они; остальное — оркестратор. Основание видно в карточке задачи.</div></div>
         <div><h2>Куда уходит время принятой задачи</h2><div id="shareBars"></div><div class="note" id="shareNote"></div></div>
         <div><h2>Активные часы по дням</h2><div id="dayBars"></div></div>
       </div></div>

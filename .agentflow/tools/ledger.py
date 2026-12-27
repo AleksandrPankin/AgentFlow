@@ -2,13 +2,14 @@
 """Edit the Task Ledger (docs/tasks/tasks.md) without one-off scripts.
 
   python .agentflow/tools/ledger.py add T-007 --title "Fix login" --stage 2 --role developer \
-      --tool codex --status ready --depends "T-006" --notes "..."
+      --tool codex --status ready --depends "T-006" --notes "..." --origin REQ-003 | "none - <reason>"
   python .agentflow/tools/ledger.py set T-007 --status review
   python .agentflow/tools/ledger.py set T-007 --status done --commit abc1234      # acceptance: needs a passing gate.py verify on that SHA
   python .agentflow/tools/ledger.py set T-007 --status rejected --cause defect --notes "-> T-012: <why>"
   python .agentflow/tools/ledger.py waive T-007 --reason "..."      # accept a Risk: low task in spite of a blocking finding
   python .agentflow/tools/ledger.py new T-007 fix-login             # docs/tasks/T-007-fix-login.md from the template
   python .agentflow/tools/ledger.py show [T-007] [--field commit]
+  python .agentflow/tools/ledger.py request add|ready|feedback|reopen|withdraw|show ...   # owner requests: owner_requests.py
 
 Only the Orchestrator (or a Single Mode session) runs this. Transitions follow .agentflow/protocol.md,
 "Task lifecycle". A '|' inside a value is replaced with '/'. Task IDs are never reused.
@@ -23,10 +24,12 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-COLS = ["ID", "Title", "Stage", "Role", "Tool", "Status", "Depends on", "Commit / artifact", "Notes", "Updated"]
+import owner_requests
+
+COLS = ["ID", "Title", "Stage", "Role", "Tool", "Status", "Depends on", "Commit / artifact", "Notes", "Updated", "Origin"]
 FIELD = {  # CLI option -> column
     "title": "Title", "stage": "Stage", "role": "Role", "tool": "Tool", "status": "Status",
-    "depends": "Depends on", "commit": "Commit / artifact", "notes": "Notes",
+    "depends": "Depends on", "commit": "Commit / artifact", "notes": "Notes", "origin": "Origin",
 }
 NEXT = {  # allowed status transitions; done, rejected, cancelled are final
     "ready": {"in progress", "blocked", "cancelled"},
@@ -77,18 +80,22 @@ def load(path: Path):
     return lines, COLS, rows, head, end
 
 
-def save(path: Path, lines, head, end, rows):
-    out = lines[:head] + [join_row(COLS), "|---" * len(COLS) + "|"] + [join_row(r) for r in rows] + lines[end:]
-    if rows:  # drop the "No tasks yet." placeholder once there is a row
-        out = [l for l in out if not PLACEHOLDER.match(l)]
+def write(path: Path, text: str) -> None:
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text("\n".join(out), encoding="utf-8", newline="\n")
+    tmp.write_text(text, encoding="utf-8", newline="\n")
     for i in range(60):  # OneDrive, an editor, or a reader may hold the file for a moment
         try:
             return os.replace(tmp, path)
         except PermissionError:
             time.sleep(0.05)
     sys.exit(f"{path} is in use by another program; nothing changed (the new text is in {tmp.name})")
+
+
+def save(path: Path, lines, head, end, rows):
+    out = lines[:head] + [join_row(COLS), "|---" * len(COLS) + "|"] + [join_row(r) for r in rows] + lines[end:]
+    if rows:  # drop the "No tasks yet." placeholder once there is a row
+        out = [l for l in out if not PLACEHOLDER.match(l)]
+    write(path, "\n".join(out))
 
 
 @contextlib.contextmanager
@@ -127,6 +134,14 @@ def verified(tid: str, sha: str) -> bool:
 def task_text(tid: str) -> str:
     f = next(iter(sorted((root() / "docs" / "tasks").glob(f"{tid}-*.md"))), None)
     return f.read_text(encoding="utf-8-sig") if f else ""
+
+
+def inherited(tid: str, role: str, depends: str, rows, cols) -> str:
+    """Origin of the tasks this one continues: checked by a tester, delivered by a deployer, replaced by a successor."""
+    before = (re.findall(r"T-\d+", " ".join(re.findall(r"(?m)^Verifies[ \t]*:.*", task_text(tid)))) or re.findall(r"T-\d+", depends)) if role in ("tester", "deployer") else []
+    found = [r[cols.index("Origin")] for r in rows if r[0] in before or re.search(rf"->\s*{tid}\b", r[cols.index("Notes")])]
+    ids = [f"{i}.{n}" for o in found for i, n in owner_requests.origins(o)]
+    return ", ".join(dict.fromkeys(ids)) or next((o for o in found if o), "")
 
 
 def verifies(tid: str) -> str | None:  # the SHA a tester task checks
@@ -184,6 +199,29 @@ def main() -> None:
     nw = sub.add_parser("new")
     nw.add_argument("id")
     nw.add_argument("slug")
+    rq = sub.add_parser("request", description=owner_requests.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).add_subparsers(dest="act", required=True)
+    for act in ("add", "ready", "feedback", "reopen", "withdraw", "show"):
+        p = rq.add_parser(act)
+        if act != "add":
+            p.add_argument("id", nargs="?" if act == "show" else None)
+        if act in ("add", "feedback", "withdraw"):
+            p.add_argument("--quote")
+            p.add_argument("--file")
+        if act == "add":
+            p.add_argument("--title", required=True)
+            p.add_argument("--kind", choices=owner_requests.KINDS, default="wish")
+            p.add_argument("--at")
+        if act == "ready":
+            p.add_argument("--done", required=True)
+            p.add_argument("--check", required=True)
+            p.add_argument("--no-tasks")
+        if act == "feedback":
+            for k in owner_requests.FEEDBACK:
+                p.add_argument(f"--{k}", action="append")
+        if act == "reopen":
+            p.add_argument("--reason", required=True)
+        if act == "withdraw":
+            p.add_argument("--same-as")
     a = ap.parse_args()
     if a.cmd == "new":
         return new_file(a.id, a.slug)
@@ -196,6 +234,8 @@ def edit(a) -> None:
     lines, cols, rows, head, end = load(path)
     idx = {r[0]: i for i, r in enumerate(rows)}
 
+    if a.cmd == "request":
+        return print(owner_requests.run(a, root(), rows, cols, write))
     if a.cmd == "show":
         for r in rows:
             if a.id is None or r[0] == a.id:
@@ -218,6 +258,9 @@ def edit(a) -> None:
             sys.exit(f"{a.id} already exists (IDs are never reused)")
         if (a.status or "ready") not in ("ready", "blocked"):
             sys.exit("a new task starts as ready or blocked")
+        a.origin = a.origin or inherited(a.id, a.role or "", a.depends or "", rows, cols)
+        if not a.origin and owner_requests.path_of(root()).exists():
+            sys.exit(f"{a.id} needs --origin REQ-NNN (the owner request it works for: ledger.py request show) or --origin \"none - <reason>\"")
         row = [""] * len(cols)
         row[0], row[cols.index("Status")] = a.id, "ready"
         rows.append(row)
@@ -240,13 +283,16 @@ def edit(a) -> None:
             if not verified(a.id, sha):
                 sys.exit(f"{a.id}: no passing verify on commit '{sha}'. Run: python .agentflow/tools/gate.py verify {a.id}")
 
+    if a.origin:
+        a.origin = owner_requests.origin_for(a.id, a, root(), rows, cols, a.status or rows[i][cols.index("Status")])
     if a.cause:
         a.notes = f"cause={a.cause}; {a.notes or rows[i][cols.index('Notes')]}"
     for opt, col in FIELD.items():
         v = getattr(a, opt)
         if v is not None:
             rows[i][cols.index(col)] = v
-    rows[i][cols.index("Updated")] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+    if a.cmd == "add" or any(getattr(a, opt) is not None for opt in FIELD if opt != "origin"):  # an origin given later is not a new state
+        rows[i][cols.index("Updated")] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
 
     save(path, lines, head, end, rows)
     print(join_row(rows[i]))

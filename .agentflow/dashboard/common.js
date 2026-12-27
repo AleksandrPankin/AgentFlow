@@ -57,6 +57,7 @@ const C=(function(){
     return [
       one("status","Статус",statusOf,()=>ST_ORDER),
       one("origin","Поставил",t=>t.origin,()=>ORIGINS),
+      ...(tasks.some(t=>t.reqs.length)?[{k:"req",l:"Запрос",get:t=>t.reqs.length?t.reqs.map(r=>r[0]):["без запроса"],vals:()=>[...sorted(tasks.flatMap(t=>t.reqs.map(r=>r[0]))),"без запроса"]}]:[]),
       one("stage","Этап",t=>t.stage),
       one("role","Роль",t=>t.role,()=>["Разработчик","Тестер","Деплоер"]),
       one("tool","Агент",t=>t.tool),
@@ -115,6 +116,7 @@ const C=(function(){
   function snippet(t,q){ if(!t.bl||!q) return ""; const w=q.toLowerCase().split(/\s+/).filter(Boolean)[0]; if(!w) return ""; const i=t.bl.indexOf(w); if(i<0) return ""; const body=t.body,a=Math.max(0,i-70),b=Math.min(body.length,i+w.length+110); return (a>0?"…":"")+esc(body.slice(a,i))+"<mark>"+esc(body.slice(i,i+w.length))+"</mark>"+esc(body.slice(i+w.length,b))+(b<body.length?"…":""); }
   // ctx: {byId, edges, NOW, dur(a,b), calDur(a,b), actDur(a,b), query, qBody}
   const MUT=s=>`<span style="color:var(--mut)">${s}</span>`;
+  const own=s=>esc(s).replace(/\b(?:REQ|OWN)-\d+/g,id=>`<a href="index.html#${id}">${id}</a>`);
   function taskCard(t,ctx){
     const link=id=>`<a href="#" data-go="${id}">${id}</a>`;
     const dd=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:"";
@@ -143,13 +145,14 @@ const C=(function(){
       ${dd("Название",esc(t.title))}
       ${ctx.query&&ctx.qBody?dd("Найдено в тексте",snippet(t,ctx.query)):""}
       ${dd("Этап · роль · агент",esc(t.stage+" · "+t.role+" · "+t.tool))}
-      ${dd("Поставил",esc(t.origin)+" "+MUT(`— ${esc(t.originWhy)} (оценка)`))}
+      ${dd("Поставил",esc(t.origin)+" "+MUT("— "+own(t.originWhy)))}
       ${dd("Статус в реестре",`<span class="tag" style="background:${col(t.status)}">${t.status}</span>`)}
       ${dd("Исход выполнения",outcome)}
       ${dd("Независимая проверка",verify)}
       ${dd("Срок",`создана ${fd(t.c)} → ${t.e!=null?"закрыта "+fd(t.e):"не закрыта"}; календарно ${fh(ctx.calDur(t.c,end))}, активно ${fh(ctx.actDur(t.c,end))}`)}
       ${fold("Полное задание","Goal",t.goalFull)}
       ${fold("Отчёт исполнителя","Result",t.resultFull)}
+      ${t.own.length?dd("Задачи владельца",own(t.own.join(", "))):""}
       ${fold("Заметки","Notes",t.notes)}
       ${dd("Зависит от",depsIn.map(e=>`${link(e.from)} ${MUT(`(${ctx.byId[e.from].status}${deadNow(e.from)?", не действует":""}) — с ${fd(e.a)}${e.b!=null?" по "+fd(e.b)+" · связь снята":""}`)}`).join("<br>"))}
       ${dd("От неё зависят",depsOut.map(e=>link(e.to)+(e.b!=null?" "+MUT("(снята)"):"")).join(", "))}
@@ -162,8 +165,20 @@ const C=(function(){
       ${t.file?dd("Файл",`<a href="../${t.file}">${t.file}</a>`):""}
     </dl></div>`;
   }
+  // ---- запросы и задачи владельца ----
+  const REQ_ST={ready:["Ждёт твоего отзыва","--s-review"],open:["В работе","--s-work"],confirmed:["Закрыт","--s-done"],withdrawn:["Снят","--s-canc"]};
+  const OWN_ST={" ":["Ждёт тебя","--s-block"],"~":["В процессе","--s-work"],x:["Выполнена","--s-done"],"-":["Снята","--s-canc"]};
+  const stateOf=x=>(x.wrote?["Отзыв записан, ждёт оркестратора","--s-work"]:x.broken?["Запись повреждена","--s-rej"]:x.rounds?REQ_ST[x.status]:OWN_ST[x.mark])||[x.status||"Не задано","--s-ready"];
+  function ownerCard(x,tasks){
+    const text=s=>own(s).replace(/^&gt; ?/gm,""), dl=o=>Object.entries(o).filter(([k,v])=>k!=="n"&&v).map(([k,v])=>`<dt>${esc(k)}</dt><dd style="white-space:pre-wrap">${text(v)}</dd>`).join("");
+    const go=ts=>ts.map(t=>`<a href="#${t.id}" data-go="${t.id}">${t.id}</a> ${esc(t.title)} ${MUT("("+t.status+")")}`).join("<br>");
+    const [name,c]=stateOf(x), mine=n=>tasks.filter(t=>t.reqs.some(([i,r])=>i===x.id&&r===n));
+    return `<div class="tcard"><h2>${x.rounds?"Запрос":"Задача владельца"} ${x.id}</h2><dl><dt>Название</dt><dd>${esc(x.title)}</dd><dt>Состояние</dt><dd><span class="tag" style="background:var(${c})">${esc(name)}</span></dd>${x.rounds
+      ?`${x.broken?`<dt>Повреждена</dt><dd>${esc(x.broken)} — поправь строку в файле или попроси оркестратора</dd>`:""}${x.kind?`<dt>Вид</dt><dd>${esc(x.kind)}</dd>`:""}</dl>${[...x.rounds].reverse().map(r=>{ const ts=mine(r.n); return `<h2 style="margin-top:14px">Круг ${r.n}</h2><dl>${dl(r)}${ts.length?`<dt>Задачи агентов</dt><dd>${go(ts)}</dd>`:""}</dl>`; }).join("")}`
+      :`<dt>Раздел</dt><dd>${esc(x.section)}</dd>${dl(x.fields)}${(ts=>ts.length?`<dt>Её ждут</dt><dd>${go(ts)}</dd>`:"")(tasks.filter(t=>t.own.includes(x.id)))}</dl>`}</div>`;
+  }
   function bindCard(root,onGo){
     root.querySelectorAll("a[data-go]").forEach(a=>a.onclick=e=>{ e.preventDefault(); onGo(a.dataset.go); });
   }
-  return {H,ST,ST_ORDER,ORIGINS,FINAL,SIZES,col,esc,fd,dm,dec,fh,prep,activeModel,makeDims,matchDims,flagMatch,initHeader,taskCard,bindCard,snippet,sizeShort,sizeFull};
+  return {H,ST,ST_ORDER,ORIGINS,FINAL,SIZES,col,esc,fd,dm,dec,fh,prep,activeModel,makeDims,matchDims,flagMatch,initHeader,taskCard,ownerCard,stateOf,bindCard,snippet,sizeShort,sizeFull};
 })();

@@ -3,7 +3,7 @@
 **A team of AI coding agents with shared project memory.**
 Run one software project with several AI sessions (Claude Code, Codex CLI, Antigravity) without losing state or overwriting each other's work.
 
-![version](https://img.shields.io/badge/version-3.0.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tools](https://img.shields.io/badge/Claude%20Code%20·%20Codex%20·%20Antigravity-supported-lightgrey)
+![version](https://img.shields.io/badge/version-3.1.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tools](https://img.shields.io/badge/Claude%20Code%20·%20Codex%20·%20Antigravity-supported-lightgrey)
 
 ## The problem
 
@@ -35,8 +35,9 @@ flowchart LR
 | **Lean workers** | A worker starts with its rules, its task, and nothing of your setup: MCP servers, plugins, skills, and web access only when the task names them. |
 | **Wake-up** | `run-task.ps1 -Wait` runs in the background at zero token cost and wakes the Orchestrator when a worker finishes, hits a usage limit, or goes quiet. |
 | **Product definition** | Vision, Brief, PRD, Architecture templates with gates G0-G5. A task cites requirement IDs; unapproved requirements block the launch. |
-| **Dashboard** | Read-only, Russian interface: task table with filters, Gantt, Kanban by status, timeline, links between tasks. |
-| **Cost of the work** | `stats/`: one page per computer with the spend of every project, task, and model, read from the files the tools write anyway. |
+| **Requests with feedback** | What you ask for is kept in your words as `REQ-NNN`; every task names it. You say what is good, what to add, what to remove, and the same request goes on until nothing is left. |
+| **Dashboard** | Read-only, Russian interface: what waits for you, task table with filters, Gantt, Kanban by status, timeline, links between tasks. |
+| **Cost of the work** | `stats/`: one page per computer with the spend of every request, project, task, and model, read from the files the tools write anyway. |
 | **The human's queue** | Questions for the owner go to `docs/state/owner-tasks.md`; work does not wait, except for keys, money, production, and irreversible steps. |
 
 ## Why you can trust the result
@@ -75,7 +76,7 @@ Inside `.agentflow/`:
 | `install.md` | install, update, migrate from 2.x: the procedure an LLM session follows |
 | `roles/` | one instruction file per role; `tool-routing.md`: which tool takes which task |
 | `tools/` | `run-task.ps1` launcher, `gate.py` preflight / verify / Stage check, `ledger.py` Task Ledger, `models.json` model tiers |
-| `templates/` | skeletons copied into `docs/` once: Task File, product documents, owner tasks |
+| `templates/` | skeletons copied into `docs/` once: Task File, product documents, owner tasks, owner requests |
 | `guide/` | for the human (Russian): `GUIDE.md` (install, daily use) and the product explanations |
 | `dashboard/` | read-only view for the human: task table, filters, Gantt, Kanban by status, timeline (`python .agentflow/dashboard/build.py`) |
 | `CHANGELOG.md` | what changed in each version, with migration notes |

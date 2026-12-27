@@ -25,11 +25,13 @@ body{height:100vh;overflow:hidden}
 .left .card{flex:1 1 auto}
 .center{min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px}
 .center .kpis{margin:0;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
-#attnCard{flex:0 1 auto;max-height:24%;overflow:auto;margin:0}
+#attnCard,#ownCard{flex:0 1 auto;max-height:24%;overflow:auto;margin:0}
+#ownCard{border-left:5px solid var(--s-block)}
+#ownCard h2{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#ownCard h2 .chk{text-transform:none;letter-spacing:0;font-weight:400}
 #tasksCard{flex:1;min-height:0;display:flex;flex-direction:column;margin:0}
 #tasksCard .tablewrap{flex:1;min-height:0;overflow:auto}
 #tasksCard td:first-child{white-space:nowrap}
-@media (max-width:1100px){body{height:auto;overflow:auto}.app{height:auto;display:block}.side{overflow:visible;margin-bottom:12px}.center{margin-bottom:12px}#attnCard{max-height:none}#tasksCard .tablewrap{max-height:70vh}.side .card{margin-bottom:10px}}
+@media (max-width:1100px){body{height:auto;overflow:auto}.app{height:auto;display:block}.side{overflow:visible;margin-bottom:12px}.center{margin-bottom:12px}#attnCard,#ownCard{max-height:none}#tasksCard .tablewrap{max-height:70vh}.side .card{margin-bottom:10px}}
 header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
 h1{font-size:20px;margin:0}
 .mut{color:var(--mut)}
@@ -106,6 +108,7 @@ tr.row.sel{background:var(--chip);outline:2px solid var(--accent);outline-offset
 @media (max-width:1500px){#tasksCard th:nth-child(5),#tasksCard td:nth-child(5){display:none}}
 @media (max-width:1500px){#tasksCard th:nth-child(8),#tasksCard td:nth-child(8),#tasksCard th:nth-child(9),#tasksCard td:nth-child(9){display:none}.bar{grid-template-columns:96px 1fr 30px!important}}
 /*COMMON_CSS*/
+@media (max-width:1100px){.app{display:flex;flex-direction:column}.side.left{order:1}.center .kpis{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))!important}}
 </style>
 </head>
 <body>
@@ -124,6 +127,7 @@ tr.row.sel{background:var(--chip);outline:2px solid var(--accent);outline-offset
 
 <main class="center">
   <div class="kpis" id="kpis"></div>
+  <div class="card" id="ownCard" hidden><h2><span id="ownHead"></span><label class="chk"><input type="checkbox" id="ownAll"> показать всё: запросы в работе и закрытое</label></h2><div class="attn" id="own"></div></div>
   <div class="card" id="attnCard"><h2>Требуют внимания</h2><div class="attn" id="attn"></div></div>
   <div class="card" id="tasksCard"><h2>Задачи</h2>
     <div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
@@ -227,6 +231,18 @@ function renderAttn(){
   document.querySelectorAll("#attn a").forEach(a=>a.onclick=()=>select(a.dataset.id));
 }
 
+const OWNER=[...DATA.requests,...DATA.ownerTasks];
+function renderOwn(){
+  const now=[...DATA.requests.filter(r=>r.status==="ready"||r.broken),...DATA.ownerTasks.filter(o=>" ~".includes(o.mark))], q=query.split(/\s+/).filter(Boolean);
+  const list=($("ownAll").checked?[...now,...OWNER.filter(x=>!now.includes(x))]:now).filter(x=>q.every(w=>JSON.stringify(x).toLowerCase().includes(w)));
+  $("ownCard").hidden=!OWNER.length; $("ownHead").textContent=`Ждут тебя: ${now.filter(x=>!x.wrote).length}`;
+  $("own").innerHTML=list.map(x=>{ const [name,c]=C.stateOf(x), last=x.rounds&&x.rounds[x.rounds.length-1];
+    const why=x.rounds?[last&&last.n>1?"круг "+last.n:"",last&&x.status==="ready"?last["Как проверить"]:""]:[x.section,x.fields["Разблокирует"]?"разблокирует: "+x.fields["Разблокирует"]:""];
+    return `<a data-id="${x.id}"><span class="dot" style="background:var(${c})"></span><span><b>${x.id}</b> ${esc(x.title)} <span class="mut">— ${esc([name,...why].filter(Boolean).join(" · "))}</span></span></a>`; }).join("")||`<div class="empty">${query?"Ничего не найдено":"Ничего не ждёт"}</div>`;
+  document.querySelectorAll("#own a").forEach(a=>a.onclick=()=>select(a.dataset.id));
+}
+$("ownAll").onchange=renderOwn;
+
 const COLS=[["id","ID"],["title","Название"],["stage","Этап"],["role","Роль"],["origin","Поставил"],["tool","Агент"],["status","Статус"],["result","Исход выполнения"],["check","Независимая проверка"],["sizeN","Изменения"],["updated","Обновлено"]];
 function renderTable(){
   $("thead").innerHTML="<tr>"+COLS.map(([k,l])=>`<th data-k="${k}" class="${sortKey===k?"sorted"+(sortAsc?" asc":""):""}">${l}</th>`).join("")+"</tr>";
@@ -247,10 +263,12 @@ function renderTable(){
 }
 
 function select(id){
-  selId=id; renderTable(); renderDetail();
+  selId=id; history.replaceState(null,"","#"+id); renderTable(); renderDetail();
+  if(innerWidth<=1100){ $("detail").scrollIntoView(); return; }  // the columns are one under another
   const row=document.querySelector(`tr.row[data-id="${id}"]`); if(row) row.scrollIntoView({block:"nearest"});
 }
 function renderDetail(){
+  const o=OWNER.find(x=>x.id===selId); if(o){ $("detail").innerHTML=C.ownerCard(o,T); C.bindCard($("detail"),select); return; }
   const t=T.find(x=>x.id===selId); if(!t) return;
   const ctx={byId:P.byId,edges:P.edges,NOW:P.NOW,dur:(a,b)=>(b-a)/C.H,calDur:(a,b)=>(b-a)/C.H,actDur:(a,b)=>calcAct(b)-calcAct(a),query,qBody};
   $("detail").innerHTML=C.taskCard(t,ctx); C.bindCard($("detail"),select);
@@ -260,11 +278,13 @@ function render(){
   renderKpis(); fb.render();
   stacked($("bStage"),"stage"); stacked($("bTool"),"tool"); stacked($("bRole"),"role");
   $("legend").innerHTML=ST_ORDER.map(s=>`<span><i style="background:${col(s)}"></i>${s}</span>`).join("");
-  renderDays(); renderAttn(); renderTable();
+  renderDays(); renderOwn(); renderAttn(); renderTable();
 }
 
 C.initHeader("over", DATA.generated, DATA.project);
 render();
+const fromLink=()=>{ const id=location.hash.slice(1); if(/^(T|REQ|OWN)-\d+$/.test(id)) select(id); };
+fromLink(); addEventListener("hashchange",fromLink);
 </script>
 </body>
 </html>
