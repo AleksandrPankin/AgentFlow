@@ -2,6 +2,17 @@
 
 What changed in each AgentFlow version. Why it changed: the template's `docs/state/decisions.md` (before 3.0.0: `state/decisions.md`). The version of an installed project: `AgentFlow version:` in its `AGENTS.md`. Entries before 3.0.0 name the 2.x paths of their time.
 
+## 3.1.1 - 2026-12-27
+
+The statistics page shows how the work goes, not only what it costs; any dates.
+
+- Page rebuilt: Обзор (accepted, at the first try, usual time and price, limit stops, requests closed in one round, per project, beside the days before), Запросы, Качество (redone and rejected work, its cost, why acceptance refused, defects found after acceptance), Расход, Модели (developer and tester apart; shares only from five tasks), Данные и формулы (every formula, its source, fact, calculation, or estimate).
+- Dates: 7, 30, 90 days, all time, or any two dates; every figure is counted for them. Dates, project, unit, and search are in the address of the page. Dollars are the default unit.
+- Before: tasks and requests of the last 60 days only. Now from the first launch; days before the first complete one (30 days before the first pass, `store/since.<computer>.txt`) are marked, and a price is given only for tasks whose sessions are all there.
+- `ledger.py request ready --broke "T-012 | REQ-002 | none - <why>"`: a request of the kind `problem` names the accepted work that caused it. Asked for once per request.
+
+Update from 3.1.0: replace `.agentflow/`; copy `stats/app/` and `stats/README.md` over the installed statistics and run `Обновить.cmd`. The stored data stays.
+
 ## 3.1.0 - 2026-12-27
 
 Owner requests: from the human's words to their feedback, with time and cost.

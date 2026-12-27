@@ -2,7 +2,7 @@
 
 Run through ledger.py:
   python .agentflow/tools/ledger.py request add --title "Excel export" --quote "<the owner's words>" [--kind wish|problem|question]
-  python .agentflow/tools/ledger.py request ready REQ-003 --done "<what was done>" --check "<how the owner checks it>" [--no-tasks "<why>"]
+  python .agentflow/tools/ledger.py request ready REQ-003 --done "<what was done>" --check "<how the owner checks it>" [--no-tasks "<why>"] [--broke "T-012 | REQ-002 | none - <why>"]
   python .agentflow/tools/ledger.py request feedback REQ-003 --quote "<words>" [--good "..."] [--add "..."] [--remove "..."]
   python .agentflow/tools/ledger.py request feedback REQ-003              # the owner wrote it into the file
   python .agentflow/tools/ledger.py request reopen REQ-003 --reason "<defect the agents found themselves>"
@@ -24,7 +24,7 @@ REQ = r"REQ-\d{3,}"
 FEEDBACK = {"good": "Понравилось", "add": "Добавить", "remove": "Убрать"}
 ASK = re.compile(r"(?m)^[*_ ]*Твой отзыв[*_ ]*:[*_ ]*")  # above the lines the owner may fill in; there only while the request is ready
 NAMES = ("Получен", "Слова владельца", "Дополнено", "Нужно добавить", "Нужно убрать", "Сохранить", "Готов", "Сделано", "Как проверить",
-         "Без задач", "Возвращён в работу", "Отзыв", *FEEDBACK.values(), "Снят")  # this program writes them at the start of a line, the owner's text always indented
+         "Без задач", "Сломалось", "Возвращён в работу", "Отзыв", *FEEDBACK.values(), "Снят")  # this program writes them at the start of a line, the owner's text always indented
 FIELD = re.compile(rf"^- \*\*({'|'.join(NAMES)}):\*\*[ \t]*(.*)$")
 ANSWER = re.compile(rf"(?i)^(?:[-*+][ \t]+)?[*_]*({'|'.join(FEEDBACK.values())})[*_]*[ \t]*:[*_]*[ \t]*(.*)$")  # as a person may type it
 FINE = r"(?:отлично|хорошо|нормально|устраивает|ок|супер)"
@@ -174,6 +174,19 @@ def origin_for(tid, a, root, rows, cols, state):
     return ", ".join(dict.fromkeys(out))
 
 
+def broke_in(value, rid, rows, by):
+    """What an accepted task or request of the past got wrong, for a request of the kind "problem": the statistics count defects found after acceptance"""
+    if re.match(r"none\b", value):
+        why = re.sub(r"^none[ \t:—–-]*", "", value).strip()
+        return f"none - {why}" if why else sys.exit("--broke \"none - <why nothing that was accepted is the cause>\"")
+    ids = re.findall(rf"T-\d+|{REQ}", value)
+    if not ids or re.sub(rf"T-\d+|{REQ}|[,\s]", "", value):
+        sys.exit(f"--broke '{value}': expected T-012 or REQ-002, several with commas, or \"none - <why>\"")
+    if bad := [i for i in ids if i == rid or i not in by and i not in {r[0] for r in rows}]:
+        sys.exit(f"--broke: {', '.join(bad)} is not a task or another request of this project")
+    return ", ".join(dict.fromkeys(ids))
+
+
 def cost_lines(root, rid):
     """What the machine-wide statistics know about the request (AGENTFLOW_STATS, stats/README.md)."""
     out = []
@@ -267,9 +280,12 @@ def run(a, root, rows, cols, save_text):
                 sys.exit(f"{a.id} is not ready, open tasks: {', '.join(openly)}")
             if not any(s == "done" and i == n for _, s, i in mine) and not a.no_tasks:
                 sys.exit(f"{a.id} round {n} has no done task; done or answered without one: --no-tasks \"<why>\"")
+            broke = broke_in(a.broke, a.id, rows, by) if a.broke else ""
+            if r["kind"] == KINDS["problem"] and not broke and not any("Сломалось" in x for x in r["rounds"]):
+                sys.exit(f"{a.id} is a problem: name the accepted work that caused it, --broke \"T-012\" or \"REQ-002\"; nothing accepted is the cause: --broke \"none - <why>\"")
             set_status(r, "ready")
             r["raw"] += f"- **Готов:** {stamp()}\n- **Сделано:** {one_line(a.done)}\n- **Как проверить:** {one_line(a.check)}\n" \
-                + (f"- **Без задач:** {one_line(a.no_tasks)}\n" if a.no_tasks else "") + "\nТвой отзыв:\n\n" + "".join(f"- **{x}:**\n" for x in FEEDBACK.values())
+                + (f"- **Без задач:** {one_line(a.no_tasks)}\n" if a.no_tasks else "") + (f"- **Сломалось:** {broke}\n" if broke else "") + "\nТвой отзыв:\n\n" + "".join(f"- **{x}:**\n" for x in FEEDBACK.values())
             msg = (f"{a.id} round {n} is ready. Now tell the owner in chat, in Russian: what they asked, what was done, how to check it, and ask what is good, what to add, "
                    "what to remove. Do not ask whether it arrived. Then: ledger.py request feedback")
         elif a.act == "feedback":

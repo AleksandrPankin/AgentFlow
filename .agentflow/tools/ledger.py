@@ -215,6 +215,7 @@ def main() -> None:
             p.add_argument("--done", required=True)
             p.add_argument("--check", required=True)
             p.add_argument("--no-tasks")
+            p.add_argument("--broke")
         if act == "feedback":
             for k in owner_requests.FEEDBACK:
                 p.add_argument(f"--{k}", action="append")

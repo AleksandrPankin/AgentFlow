@@ -1,5 +1,5 @@
 """Checks of the statistics collector (stats/app/collect.py) in a throwaway home folder: python dev/test_stats.py"""
-import json, os, shutil, subprocess, sys, tempfile
+import datetime as dt, json, os, platform, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 REPO, top, fails = Path(__file__).resolve().parent.parent, Path(tempfile.mkdtemp(prefix="af-stats-")), 0
@@ -142,6 +142,38 @@ case("a request named before the day it was asked for has no cost of it", cost("
 case("a request without rounds does not break the page", next(q for q in d["requests"] if q["p"] == "b/new" and q["id"] == "REQ-003")["rounds"] == [[None] * 3] and len(cost("b/new", "REQ-003")) == 1, d["requests"])
 case("markup in a title does not break the page", "<!-- <script>" not in (out / "dashboard.html").read_text(encoding="utf-8") and any(t["title"] == "<!-- <script>" for t in d["tasks"]))
 case("the page adds up after all this", all(abs(u["check"][0] - u["check"][1]) < .01 for u in d["units"].values()), d["units"]["tok"]["check"])
+
+# what the page counts from: 3.1.1
+q = top / "q"
+(q / "docs/tasks/.runtime").mkdir(parents=True)
+(q / "docs/tasks/tasks.md").write_text("| ID | Title | Stage | Role | Tool | Status | Depends on | Commit / artifact | Notes | Updated | Origin |\n|---|---|\n" + "".join(
+    f"| {t} | x | 1 | {r} | claude | {s} | | | {n} | {u} | REQ-001.1 |\n" for t, r, s, n, u in (
+        ("T-001", "developer", "rejected", "cause=defect; -> T-003", "2026-12-20 21:30"), ("T-002", "tester", "done", "", "2026-12-20"), ("T-003", "coder", "done", "", ""), ("T-004", "auditor", "ready", "", ""))), encoding="utf-8")
+(q / "docs/tasks/owner-requests.md").write_text("".join(
+    f"## REQ-00{i} · x\n\nStatus: ready\nВид: {k}\n\n### Круг 1\n\n- **Получен:** 2026-12-18 10:00+03:00\n- **Слова владельца:**\n  > - **Сломалось:** T-009\n{b}\n" for i, k, b in (
+        (1, "пожелание", ""), (2, "проблема", "- **Сломалось:** T-001, REQ-001\n"), (3, "проблема", "- **Сломалось:** none - так задумано в T-001\n"))), encoding="utf-8")
+(q / "docs/tasks/.runtime/T-003.json").write_text(json.dumps({"attempts": [{"n": i, "tool": "claude", "role": "developer", "status": st, "model": H, "session": sid, "limitType": None,
+    "startedAt": f"2026-12-20T1{i}:00:00Z", "finishedAt": f"2026-12-20T1{i}:{m}:00Z"} for i, st, sid, m in ((1, "exited", "k1", "20"), (2, "exited", "nowhere", "30"))]}), encoding="utf-8")
+(q / "docs/tasks/.runtime/T-003.verify.json").write_text(json.dumps([
+    {"at": "2026-12-20T11:21:00+00:00", "ok": False, "problems": ["independent check pending: no accepted tester task"]},
+    {"at": "2026-12-20T11:22:00+00:00", "ok": False, "problems": ["Result Summary: empty", "changed file outside Allowed files: x.md", "check failed (exit 1): pytest", "Result Checks: empty", "something new"]},
+    {"at": "2026-12-20T12:31:00+00:00", "ok": True, "problems": []}]), encoding="utf-8")
+(q / "docs/tasks/.runtime/T-002.verify.json").write_text("[{\"at\": ", encoding="utf-8")
+session("k1", top / "q-t-003-x", ("u1", H, "x", 5000, 0, 100))
+(out / "store" / f"since.{platform.node()}.txt").write_text("2026-12-10\n", encoding="utf-8")
+run("--project", str(q))
+d = page()
+T, R = {t["id"]: t for t in d["tasks"] if t["p"] == "q"}, {r["id"]: r for r in d["requests"] if r["p"] == "q"}
+here = lambda x: dt.datetime.fromisoformat(x).astimezone().strftime("%Y-%m-%dT%H:%M")
+case("the end of a task: the ledger's UTC time as local, a bare day as it is, else the end of the last attempt, else empty",
+     [T[t]["end"] for t in sorted(T)] == [here("2026-12-20T21:30:00+00:00"), "2026-12-20", here("2026-12-20T12:30:00+00:00"), ""], T)
+case("a project role counts by its base role", [T[t]["base"] for t in sorted(T)] == ["developer", "tester", "developer", "tester"], T)
+case("a launch: day, tokens, dollars, start context; one whose session is missing is marked", T["T-003"]["att"][0][:2] + T["T-003"]["att"][0][5:] == [H, "exited", "2026-12-20", 5500, round((5000 * .1 + 100 * .5) / 1e6, 4), 5000, True]
+     and T["T-003"]["att"][1][6:] == [None, None, None, False], T["T-003"])
+case("refusals of the acceptance with their causes; waiting for a Tester is none; a half-written file is skipped",
+     T["T-003"]["checks"] == [["2026-12-20", False, ["check", "form", "other", "scope"]], ["2026-12-20", True, []]] and T["T-002"]["checks"] == [], T["T-003"]["checks"])
+case("a defect after acceptance: only the field of a problem, not the owner's words, not \"none\"", [(r["problem"], r["broke"]) for r in R.values()] == [(False, []), (True, ["T-001", "REQ-001"]), (True, [])], R)
+case("complete spend starts 30 days before the first pass, and a later pass does not move it", d["full"] == "2026-11-10" and d["begin"] <= d["full"], (d["full"], d["begin"]))
 
 ps = [start(*(["--project", str(proj)] if i % 2 else [])) for i in range(6)]
 texts = [p.communicate()[0] for p in ps]

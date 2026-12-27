@@ -100,7 +100,7 @@ case("ready, with three lines for the owner", code == 0 and "Status: ready" in r
 refuses("ready twice", "waits for the owner", "ready", "REQ-001", "--done", "a", "--check", "b", call=req)
 refuses("new work on a request that waits for feedback", "record the owner's feedback (request feedback)", "add", "T-008", "--role", "developer", "--origin", "REQ-001")
 refuses("ready without a done task", "has no done task", "ready", "REQ-002", "--done", "a", "--check", "b", call=req)
-case("ready without tasks, with a reason", req("ready", "REQ-002", "--done", "Ответил", "--check", "Прочитай", "--no-tasks", "ответ в чате")[0] == 0 and "- **Без задач:** ответ в чате" in reg(), reg())
+case("ready without tasks, with a reason", req("ready", "REQ-002", "--done", "Ответил", "--check", "Прочитай", "--no-tasks", "ответ в чате", "--broke", "none - так задумано")[0] == 0 and "- **Без задач:** ответ в чате" in reg(), reg())
 
 # 5. feedback in chat: a new round of the same request
 refuses("nothing said", "has not written feedback", "feedback", "REQ-001", call=req)
@@ -270,6 +270,19 @@ case("a template line that nobody filled in: from Depends on", origin("T-025") =
 subprocess.run([sys.executable, str(box / ".agentflow/dashboard/build.py")], capture_output=True, encoding="utf-8", env=ENV)
 t = (box / ".agentflow/dashboard/out/index.html").read_text(encoding="utf-8")
 case("markup in the owner's words does not break the page", "<!-- <script>" not in t and "\\u003c!-- \\u003cscript>" in t, t[t.index("const DATA"):][:300])
+
+# a problem names the accepted work that caused it
+req("add", "--title", "Не открывается", "--kind", "problem", "--quote", "сломалась выгрузка")
+bug = max(r["id"] for r in lib.read(box))
+sure = ["ready", bug, "--done", "a", "--check", "b", "--no-tasks", "c"]
+refuses("a problem is ready only with its cause", "is a problem: name the accepted work", *sure, call=req)
+refuses("a cause that does not exist", "T-999 is not a task", *sure, "--broke", "T-020, T-999", call=req)
+refuses("a request is not its own cause", f"{bug} is not a task or another request", *sure, "--broke", bug, call=req)
+refuses("none without a reason", "none - <why", *sure, "--broke", "none", call=req)
+code, out = req(*sure, "--broke", "T-020, REQ-001")
+case("the cause is written", code == 0 and "- **Сломалось:** T-020, REQ-001\n" in reg(), out)
+req("feedback", bug, "--quote", "ещё печать", "--add", "печать")
+case("in the next round it is not asked again", req("ready", bug, "--done", "a", "--check", "b", "--no-tasks", "c")[0] == 0 and reg().count("Сломалось") == 1, reg()[-900:])
 
 shutil.rmtree(box, ignore_errors=True)
 print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
